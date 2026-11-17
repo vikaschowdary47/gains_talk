@@ -1,0 +1,31 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { SESSION_COOKIE, validSession } from "@/lib/auth";
+
+/** Pages and endpoints anyone can reach. Everything else needs the owner login. */
+const PUBLIC_PAGES = ["/coaches", "/login", "/privacy", "/terms", "/data-deletion"];
+const PUBLIC_API = ["/api/login", "/api/leads", "/api/webhooks/", "/api/intake/"];
+
+function isPublic(path: string): boolean {
+  if (PUBLIC_PAGES.some((p) => path === p || path.startsWith(`${p}/`))) return true;
+  return PUBLIC_API.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p || path.startsWith(`${p}/`)));
+}
+
+export async function proxy(req: NextRequest) {
+  const { pathname, search } = req.nextUrl;
+  if (isPublic(pathname)) return NextResponse.next();
+  if (await validSession(req.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();
+
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Log in first." }, { status: 401 });
+  }
+  // Visitors to gainstalk.com see the coaches page, not the app.
+  if (pathname === "/") return NextResponse.redirect(new URL("/coaches", req.url));
+  const login = new URL("/login", req.url);
+  login.searchParams.set("next", pathname + search);
+  return NextResponse.redirect(login);
+}
+
+export const config = {
+  // Skip Next's own files and anything with a file extension (icons, manifest).
+  matcher: ["/((?!_next/static|_next/image|.*\\.[a-zA-Z0-9]+$).*)"],
+};

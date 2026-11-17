@@ -191,6 +191,9 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
           <span>Client messages stay private to your account and are never used to train AI models.</span>
         </p>
         <button className="btn" style={{ background: "transparent", color: "var(--muted)", fontSize: 14 }} onClick={reset}>Start over with demo data</button>
+        <form method="post" action="/api/logout" style={{ display: "contents" }}>
+          <button type="submit" className="btn" style={{ background: "transparent", color: "var(--muted)", fontSize: 14 }}>Log out</button>
+        </form>
       </div>
       <TabBar />
     </main>
