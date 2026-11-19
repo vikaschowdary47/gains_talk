@@ -409,3 +409,21 @@ button { cursor: pointer; }
 .pending-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .send-note { font-size: 13px; line-height: 18px; color: var(--muted); }
 .send-note.bad { color: #A32D2D; }
+
+/* Phones: a lighter Today header so the first reply and its Send button fit on screen. */
+@media (max-width: 719px) {
+  .hero { gap: 12px; padding-bottom: 16px; }
+  .tile { height: 62px; padding: 8px 10px; justify-content: center; }
+  .tile .ico { display: none; }
+  .tile .num { font-size: 24px; line-height: 26px; }
+  .tile .lbl { font-size: 12px; line-height: 14px; }
+}
+
+/* Client page tabs. */
+.ctabs { display: flex; gap: 6px; padding: 4px; margin: 0 16px; background: #E9EAF2; border-radius: 16px; position: sticky; top: 8px; z-index: 5; }
+.ctabs a { flex: 1; text-align: center; padding: 9px 4px; border-radius: 12px; font-size: 14px; font-weight: 700; color: var(--muted); text-decoration: none; }
+.ctabs a[aria-current="page"] { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(22,24,58,0.10); }
+.chero { position: relative; overflow: hidden; background: var(--navy); color: #fff; padding: calc(var(--safe-top) + 14px) 18px 18px; border-radius: 0 0 26px 26px; display: flex; flex-direction: column; gap: 12px; }
+.client-body { max-width: 720px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 14px; padding-top: 14px; }
+.chero .rings { position: absolute; right: -110px; top: -90px; pointer-events: none; }
+.chero > *:not(.rings) { position: relative; }

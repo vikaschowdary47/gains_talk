@@ -18,6 +18,8 @@ export interface ChannelRow {
   disconnect?: "instagram";
   /** Latest webhook call from Meta; null = expected but nothing yet. */
   lastHook?: { at: string; when: string; ok: boolean; result: string } | null;
+  /** Setup notes for whoever runs GainsTalk; folded away from coaches. */
+  tech?: string;
 }
 
 const BADGE: Record<ChannelRow["state"], { label: string; bg: string; ink: string }> = {
@@ -76,7 +78,7 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
       <div className="pad stack">
         <header className="stack-sm" style={{ padding: "0 4px" }}>
           <h1 className="h1" style={{ fontSize: 36, lineHeight: "40px" }}>Channels</h1>
-          <p className="lead">GainsTalk reads new client messages and drafts replies. Nothing is sent until you approve it.</p>
+          <p className="lead">Connect where your clients message you. Nothing is sent until you approve it.</p>
         </header>
 
         <Link href="/onboarding/clients?from=channels" className="list-item" style={{ background: "var(--mint)" }}>
@@ -91,7 +93,7 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
         </Link>
 
         <ul className="list cards" style={{ gap: 10 }}>
-          {p.rows.map((r) => (
+          {p.rows.filter((r) => r.channel === "instagram" || r.channel === "whatsapp").map((r) => (
             <li key={r.channel} className="list-item" style={{ borderRadius: 22, padding: 14, alignItems: "flex-start" }}>
               <ChannelIcon channel={r.channel} />
               <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 3 }}>
@@ -100,16 +102,22 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
                   <span className="pill" style={{ background: BADGE[r.state].bg, color: BADGE[r.state].ink }}>{BADGE[r.state].label}</span>
                 </span>
                 <span style={{ fontSize: 13, lineHeight: "18px", color: "var(--muted)" }}>{r.note}</span>
-                {r.lastHook !== undefined && (
-                  <span className={`hook-status ${r.lastHook ? (r.lastHook.ok ? "ok" : "bad") : "none"}`}>
-                    {r.lastHook ? (
-                      <>
-                        Last from Meta, <time dateTime={r.lastHook.at}>{r.lastHook.when}</time>: {r.lastHook.result}
-                      </>
-                    ) : (
-                      "Nothing from Meta yet. Message your number to test."
+                {(r.lastHook !== undefined || r.tech) && (
+                  <details className="small muted" style={{ marginTop: 2 }}>
+                    <summary style={{ cursor: "pointer" }}>Setup details</summary>
+                    {r.tech && <p style={{ margin: "6px 0 0" }}>{r.tech}</p>}
+                    {r.lastHook !== undefined && (
+                      <span className={`hook-status ${r.lastHook ? (r.lastHook.ok ? "ok" : "bad") : "none"}`}>
+                        {r.lastHook ? (
+                          <>
+                            Last from Meta, <time dateTime={r.lastHook.at}>{r.lastHook.when}</time>: {r.lastHook.result}
+                          </>
+                        ) : (
+                          "Nothing from Meta yet. Message your number to test."
+                        )}
+                      </span>
                     )}
-                  </span>
+                  </details>
                 )}
                 <span className="row" style={{ gap: 8, flexWrap: "wrap", marginTop: 6 }}>
                   {r.state === "manual" && (
@@ -154,8 +162,26 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
           ))}
         </ul>
 
-        <div className="duo">
-        <section className="card" aria-labelledby="email-h">
+        <details className="card" style={{ gap: 10 }}>
+          <summary style={{ cursor: "pointer", fontSize: 16, fontWeight: 700 }}>Other ways to add messages</summary>
+          <p className="small muted" style={{ margin: "4px 0 0" }}>Messenger, TikTok, Trainerize, texts and email.</p>
+          <ul className="list" style={{ gap: 8, marginTop: 8 }}>
+            {p.rows.filter((r) => r.channel !== "instagram" && r.channel !== "whatsapp").map((r) => (
+              <li key={r.channel} className="list-item" style={{ borderRadius: 18, padding: 12, alignItems: "flex-start", background: "var(--bg, #F4F4F8)" }}>
+                <ChannelIcon channel={r.channel} />
+                <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                  <span style={{ fontSize: 15, fontWeight: 700 }}>{r.name}</span>
+                  <span style={{ fontSize: 13, lineHeight: "18px", color: "var(--muted)" }}>{r.note}</span>
+                  {r.state === "manual" && (
+                    <Link href="/add" className="btn btn-pill sm btn-amber" style={{ alignSelf: "flex-start", marginTop: 4 }}>
+                      <Icon name="share" size={15} stroke={2.2} /> Add a message
+                    </Link>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        <section aria-labelledby="email-h" style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
           <div className="row">
             <ChannelIcon channel="email" />
             <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -169,12 +195,13 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
               <Icon name="copy" size={15} stroke={2.2} /> Copy
             </button>
           </div>
-          {!p.emailReady && <p className="small muted" style={{ margin: 0 }}>The inbound email hook isn&apos;t set up yet. See the README for the 5-minute setup.</p>}
+          {!p.emailReady && <p className="small muted" style={{ margin: 0 }}>Email forwarding isn&apos;t switched on yet.</p>}
         </section>
+        </details>
 
         <section className="card" aria-labelledby="style-h" style={{ gap: 8 }}>
           <h2 id="style-h" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Drafts</h2>
-          <p className="small muted" style={{ margin: 0 }}>{p.ai ? "AI drafts are on." : "Demo drafts. Add ANTHROPIC_API_KEY to .env.local for real AI drafts."}</p>
+          <p className="small muted" style={{ margin: 0 }}>{p.ai ? "Replies are drafted in your style." : "Drafts are basic templates right now."}</p>
           {p.storage === "temporary" && (
             <p className="small" style={{ margin: 0, color: "var(--coral-ink)", fontWeight: 600 }}>
               Data is stored temporarily and can reset. Connect Upstash Redis in Vercel to keep it.
@@ -184,7 +211,6 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
             <Icon name="sliders" size={18} /> Your texting style
           </Link>
         </section>
-        </div>
 
         <p className="small muted" style={{ margin: "2px 4px 0", display: "flex", gap: 8 }}>
           <Icon name="lock" size={16} />

@@ -172,14 +172,7 @@ export default function TodayClient(props: {
           <p className="bubble in grey">{current.text}</p>
 
           <div className="draft-box">
-            <span className="draft-label"><Icon name="pencil" size={14} stroke={2.2} /> Written the way you text</span>
-            <div className="seg" role="group" aria-label="Reply angle">
-              {(["soft", "mid", "firm"] as Angle[]).map((a) => (
-                <button key={a} type="button" aria-pressed={angle === a} onClick={() => setAngle(a)} style={{ textTransform: "capitalize" }}>
-                  {a}
-                </button>
-              ))}
-            </div>
+            <span className="draft-label"><Icon name="pencil" size={14} stroke={2.2} /> Your reply</span>
             {!d ? (
               <div className="stack-sm" aria-label="Writing drafts">
                 <div className="skeleton" style={{ width: "95%" }} />
@@ -190,12 +183,6 @@ export default function TodayClient(props: {
               <p className="draft-text">{d[angle]}</p>
             )}
           </div>
-
-          {current.context && (
-            <span className="pill" style={{ alignSelf: "flex-start", height: "auto", minHeight: 28, padding: "5px 10px", fontSize: 13, fontWeight: 600, color: "var(--mint-ink)", background: "var(--mint-tint)" }}>
-              {current.context}
-            </span>
-          )}
 
           <div className="row" style={{ gap: 8 }}>
             <button className="btn" style={{ width: 64, padding: 0, fontSize: 15 }} onClick={skip}>Skip</button>
@@ -260,8 +247,8 @@ export default function TodayClient(props: {
             </Link>
           </span>
         </div>
-        <h1 className="display" style={{ fontSize: 31, lineHeight: "35px", fontWeight: 700 }}>
-          <span suppressHydrationWarning>{greeting()}</span>, {props.coachName}. Here&apos;s your game plan.
+        <h1 className="display" style={{ fontSize: 26, lineHeight: "30px", fontWeight: 700 }}>
+          {queue.length > 0 ? `${queue.length} ${queue.length === 1 ? "client is" : "clients are"} waiting on you` : <><span suppressHydrationWarning>{greeting()}</span>, you&apos;re all caught up</>}
         </h1>
         <div className="tiles" role="group" aria-label="Today's tasks">
           {tiles.map((t) => (

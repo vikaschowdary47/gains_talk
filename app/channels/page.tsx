@@ -25,14 +25,6 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
   const intake = Boolean(process.env.INTAKE_TOKEN);
   const rows: ChannelRow[] = [
     {
-      channel: "whatsapp",
-      name: "WhatsApp Business",
-      state: whatsappApiReady() ? "on" : process.env.WHATSAPP_VERIFY_TOKEN ? "partial" : "setup",
-      note: whatsappApiReady()
-        ? "Connected. Replies send straight from here. Only chats with your chosen clients are read."
-        : "Keep chatting on your phone. Connect through Meta to import your last 6 months of chats. Until then, replies open WhatsApp ready to send.",
-    },
-    {
       channel: "instagram",
       name: "Instagram",
       state: ig ? "on" : instagramApiReady(db) && igVerify ? "on" : "setup",
@@ -42,9 +34,18 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
           ? "Connected with a token from your Meta app. DMs arrive here and replies send straight from here."
         : instagramLoginReady()
           ? "Connect your Instagram professional account (Business or Creator). DMs then arrive here, and replies send from here."
-          : `DMs to your professional account. GainsTalk can't see ${instagramMissing().join(", ")} in Vercel yet. Add ${instagramMissing().length > 1 ? "them" : "it"} for Production and redeploy.`,
+          : "Not connected yet.",
+      tech: !ig && !instagramApiReady(db) && !instagramLoginReady() ? `GainsTalk can't see ${instagramMissing().join(", ")} in Vercel yet. Add ${instagramMissing().length > 1 ? "them" : "it"} for Production and redeploy.` : undefined,
       connect: !ig && !instagramApiReady(db) && instagramLoginReady() ? { href: "/api/instagram/connect", label: "Connect Instagram" } : undefined,
       disconnect: ig ? "instagram" : undefined,
+    },
+    {
+      channel: "whatsapp",
+      name: "WhatsApp Business",
+      state: whatsappApiReady() ? "on" : process.env.WHATSAPP_VERIFY_TOKEN ? "partial" : "setup",
+      note: whatsappApiReady()
+        ? "Connected. Replies send straight from here. Only chats with your chosen clients are read."
+        : "Keep chatting on your phone. Connect through Meta to import your last 6 months of chats. Until then, replies open WhatsApp ready to send.",
     },
     {
       channel: "messenger",
@@ -53,7 +54,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
       note: messengerApiReady() && msVerify
         ? "Connected. Messages to your Facebook Page arrive here and replies send straight from here."
         : msVerify
-          ? "Receiving messages. Add MESSENGER_PAGE_TOKEN to send replies from here."
+          ? "Receiving messages. Replies can't send from here yet."
           : "Messages to your Facebook business Page. Connect the Page in your Meta app.",
     },
     { channel: "tiktok", name: "TikTok", state: "manual", note: "TikTok doesn't let apps read DMs in most regions yet. Share a screenshot and it goes to the right client." },
@@ -63,7 +64,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
       state: intake ? "partial" : "setup",
       note: intake
         ? "Send new Trainerize messages from Zapier to your intake link. Full sync needs their Studio plan."
-        : "Pro plans connect through Zapier to an intake link (set INTAKE_TOKEN). Full sync needs their Studio plan.",
+        : "Can connect through Zapier. Full sync needs their Studio plan.",
     },
     {
       channel: "texts",
