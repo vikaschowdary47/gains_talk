@@ -1,6 +1,6 @@
 import "server-only";
 import type { DB } from "./types";
-import { igApi, igToken } from "./instagram";
+import { FB_BASE, igApi, igToken } from "./instagram";
 import { uid } from "./util";
 
 /** Instagram only lets apps read the 20 most recent messages of each chat. */
@@ -35,12 +35,39 @@ async function get(url: string, token: string): Promise<{ ok: boolean; json: Jso
   }
 }
 
-/** The places Meta may answer "conversations" for this token, most likely first. */
-function conversationBases(db: DB): string[] {
+type Root = { url: string; token: string; base: string };
+
+/**
+ * The places Meta may answer "conversations", most likely first.
+ * With Facebook Login, Instagram chats live on the linked Facebook Page and need that Page's own token:
+ * asking the Instagram account or "me" gives "(#298) ... requires the extended permission read_mailbox".
+ */
+async function conversationRoots(db: DB, token: string): Promise<{ roots: Root[]; note?: string }> {
   const { base, account } = igApi(db);
-  const list = [`${base}/${account}/conversations`];
-  if (account !== "me") list.push(`${base}/me/conversations`);
-  return list;
+  const roots: Root[] = [];
+  let note: string | undefined;
+  if (base.includes("graph.facebook.com")) {
+    const fb = FB_BASE();
+    const pages = await get(`${fb}/me/accounts?fields=id,name,access_token,instagram_business_account{id}&limit=100`, token);
+    type Page = { id: string; name?: string; access_token?: string; instagram_business_account?: { id: string } };
+    const list = (pages.json.data as Page[] | undefined) ?? [];
+    const page = list.find((pg) => pg.instagram_business_account?.id === account) ?? (list.length === 1 ? list[0] : undefined);
+    if (page) {
+      let pageToken = page.access_token;
+      if (!pageToken) {
+        const t = await get(`${fb}/${page.id}?fields=access_token`, token);
+        pageToken = typeof t.json.access_token === "string" ? t.json.access_token : undefined;
+      }
+      roots.push({ url: `${fb}/${page.id}/conversations`, token: pageToken || token, base: fb });
+    } else {
+      note = pages.ok
+        ? "GainsTalk can't see the Facebook Page linked to your Instagram. In Meta Business Settings, give the GainsTalk system user access to that Page (Manage messages), then try again."
+        : `Couldn't list your Facebook Pages: ${pages.error}`;
+    }
+  }
+  roots.push({ url: `${base}/${account}/conversations`, token, base });
+  if (account !== "me") roots.push({ url: `${base}/me/conversations`, token, base });
+  return { roots, note };
 }
 
 const toIso = (t?: string) => (t ? new Date(t.replace(/\+0000$/, "Z")).toISOString() : undefined);
@@ -58,13 +85,14 @@ export async function listIgPeople(db: DB, maxPages = 6): Promise<{ people: IgPe
   const ownName = String(me.json.username ?? "").toLowerCase();
 
   const errors: string[] = [];
-  for (const root of conversationBases(db)) {
-    let url: string | undefined = `${root}?platform=instagram&fields=${encodeURIComponent("participants,updated_time")}&limit=50`;
+  const { roots, note } = await conversationRoots(db, token);
+  for (const root of roots) {
+    let url: string | undefined = `${root.url}?platform=instagram&fields=${encodeURIComponent("participants,updated_time")}&limit=50`;
     const people = new Map<string, IgPerson>();
     let pages = 0;
     let failed = false;
     while (url && pages < maxPages) {
-      const r = await get(url, token);
+      const r = await get(url, root.token);
       if (!r.ok) {
         failed = pages === 0;
         if (failed) errors.push(r.error);
@@ -82,7 +110,7 @@ export async function listIgPeople(db: DB, maxPages = 6): Promise<{ people: IgPe
     }
     if (!failed) return { people: [...people.values()].sort((a, b) => (b.lastAt ?? "").localeCompare(a.lastAt ?? "")) };
   }
-  return { people: [], error: `Instagram didn't share your chat list: ${errors[errors.length - 1] ?? "no answer"}` };
+  return { people: [], error: note ?? `Instagram didn't share your chat list: ${errors[0] ?? "no answer"}` };
 }
 
 type RawMsg = { id: string; message?: string; from?: { id?: string }; created_time?: string; attachments?: unknown };
@@ -110,8 +138,9 @@ export async function fetchIgHistory(db: DB, igsid: string): Promise<{ messages:
   if (!isNumericId(igsid)) return { messages: [], error: "No Instagram id saved for this person yet." };
   const fields = `messages.limit(${IG_HISTORY_LIMIT}){id,message,from,created_time,attachments}`;
   const errors: string[] = [];
-  for (const root of conversationBases(db)) {
-    const r = await get(`${root}?platform=instagram&user_id=${igsid}&fields=${encodeURIComponent(fields)}`, token);
+  const { roots, note } = await conversationRoots(db, token);
+  for (const root of roots) {
+    const r = await get(`${root.url}?platform=instagram&user_id=${igsid}&fields=${encodeURIComponent(fields)}`, root.token);
     if (!r.ok) {
       errors.push(r.error);
       continue;
@@ -121,14 +150,13 @@ export async function fetchIgHistory(db: DB, igsid: string): Promise<{ messages:
     if (conv.messages?.data?.length) return { messages: toPast(conv.messages.data, igsid) };
     // Some setups only return ids here: ask the conversation directly.
     if (conv.id) {
-      const { base } = igApi(db);
-      const c = await get(`${base}/${conv.id}?fields=${encodeURIComponent(fields)}`, token);
+      const c = await get(`${root.base}/${conv.id}?fields=${encodeURIComponent(fields)}`, root.token);
       const list = (c.json.messages as { data?: RawMsg[] } | undefined)?.data ?? [];
       if (c.ok) return { messages: toPast(list, igsid) };
       errors.push(c.error);
     }
   }
-  return { messages: [], error: `Instagram didn't share past messages: ${errors[errors.length - 1] ?? "no answer"}` };
+  return { messages: [], error: note ?? `Instagram didn't share past messages: ${errors[0] ?? "no answer"}` };
 }
 
 /**
