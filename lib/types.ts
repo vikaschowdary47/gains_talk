@@ -5,7 +5,9 @@ export type Channel =
   | "tiktok"
   | "trainerize"
   | "email"
-  | "texts";
+  | "texts"
+  /** Answers from the client's GainsTalk check-in link. */
+  | "checkin";
 
 export type Angle = "soft" | "mid" | "firm";
 
@@ -45,6 +47,20 @@ export interface Contact {
   brief?: Brief;
   /** A made-up client added with "Try a demo client". Replies to them are never sent. */
   demo?: boolean;
+  /** Personal check-in link token (gainstalk.com/checkin/<token>). */
+  checkinToken?: string;
+}
+
+/** What a client sent through their check-in link. */
+export interface CheckinAnswers {
+  weight?: number;
+  unit?: "lb" | "kg";
+  workouts?: number;
+  sleep?: number;
+  energy?: number;
+  diet?: number;
+  wins?: string;
+  struggles?: string;
 }
 
 export interface Signal {
@@ -113,6 +129,10 @@ export interface Message {
   sendError?: string;
   /** Incoming only: already scanned for stats like weight. */
   statsChecked?: boolean;
+  /** Check-in answers, when this came from the client's check-in link. */
+  checkin?: CheckinAnswers;
+  /** Progress photos sent with a check-in (upload file names). */
+  photos?: string[];
 }
 
 export interface CoachPromise {
@@ -181,6 +201,8 @@ export interface Settings {
 }
 
 export interface DB {
+  /** Which coach this data belongs to. Set when loaded, never saved. */
+  coachId?: string;
   version: number;
   settings: Settings;
   contacts: Contact[];

@@ -1,5 +1,7 @@
 import TimeZoneSync from "@/components/TimeZoneSync";
-import { readDB, storageMode } from "@/lib/store";
+import { readDB } from "@/lib/store";
+import { fileStorageReady } from "@/lib/db/files";
+import { isOwnerData } from "@/lib/instagram";
 import { timeLabel } from "@/lib/util";
 import { aiEnabled } from "@/lib/ai";
 import { instagramApiReady, messengerApiReady, whatsappApiReady } from "@/lib/send";
@@ -42,16 +44,16 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
     {
       channel: "whatsapp",
       name: "WhatsApp Business",
-      state: whatsappApiReady() ? "on" : process.env.WHATSAPP_VERIFY_TOKEN ? "partial" : "setup",
-      note: whatsappApiReady()
+      state: whatsappApiReady(db) ? "on" : process.env.WHATSAPP_VERIFY_TOKEN ? "partial" : "setup",
+      note: whatsappApiReady(db)
         ? "Connected. Replies send straight from here. Only chats with your chosen clients are read."
         : "Keep chatting on your phone. Connect through Meta to import your last 6 months of chats. Until then, replies open WhatsApp ready to send.",
     },
     {
       channel: "messenger",
       name: "Facebook Messenger",
-      state: messengerApiReady() && msVerify ? "on" : msVerify ? "partial" : "setup",
-      note: messengerApiReady() && msVerify
+      state: messengerApiReady(db) && msVerify ? "on" : msVerify ? "partial" : "setup",
+      note: messengerApiReady(db) && msVerify
         ? "Connected. Messages to your Facebook Page arrive here and replies send straight from here."
         : msVerify
           ? "Receiving messages. Replies can't send from here yet."
@@ -94,8 +96,9 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
       forwarding={`${db.settings.forwardingLocalPart}@${domain}`}
       emailReady={Boolean(process.env.INBOUND_EMAIL_TOKEN)}
       ai={aiEnabled()}
-      storage={storageMode()}
+      filesReady={fileStorageReady() || !process.env.VERCEL}
       notice={igNotice}
+      owner={isOwnerData(db)}
     />
     </>
   );

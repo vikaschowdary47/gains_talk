@@ -1,24 +1,20 @@
 import { readUpload } from "@/lib/store";
+import { contentTypeFor } from "@/lib/db/files";
 
 export const dynamic = "force-dynamic";
 
-const TYPES: Record<string, string> = {
-  webm: "audio/webm",
-  m4a: "audio/mp4",
-  ogg: "audio/ogg",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  webp: "image/webp",
-};
-
+/** A voice note or check-in photo from the signed-in coach's own folder. */
 export async function GET(_req: Request, ctx: { params: Promise<{ name: string }> }) {
   const { name } = await ctx.params;
   if (!/^[\w.-]+$/.test(name)) return new Response("Not found", { status: 404 });
   const data = await readUpload(name);
   if (!data) return new Response("Not found", { status: 404 });
-  const ext = name.split(".").pop()?.toLowerCase() ?? "";
   return new Response(new Uint8Array(data), {
-    headers: { "Content-Type": TYPES[ext] ?? "application/octet-stream", "Cache-Control": "private, max-age=3600" },
+    headers: {
+      "Content-Type": contentTypeFor(name),
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Disposition": "inline",
+    },
   });
 }

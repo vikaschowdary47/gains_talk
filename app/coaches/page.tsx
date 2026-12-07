@@ -18,8 +18,8 @@ const css = `
 .lp-btn:focus-visible,.lp input:focus-visible,.lp select:focus-visible{outline:3px solid #7be0b8;outline-offset:2px}
 .lp-white{background:#fff;color:#15172e!important}
 .lp-mint{background:#7be0b8;color:#0b3a29!important;font-size:17px;min-height:52px}
-.lp-blue{background:#3049f0;color:#fff!important;width:100%;min-height:52px;font-size:17px}
-.lp-blue:hover{background:#2236b8}
+.lp-blue{background:linear-gradient(110deg,#16c6b0,#14a8e6 50%,#2f86ff);color:#16183a!important;width:100%;min-height:52px;font-size:17px}
+.lp-blue:hover{filter:brightness(.94)}
 .lp-grid2{display:flex;flex-wrap:wrap;gap:44px;align-items:center;padding-top:36px}
 .lp-col{flex:1 1 420px;min-width:0}
 .lp h1{font-family:var(--display);font-size:clamp(38px,6vw,58px);line-height:1.04;font-weight:800;letter-spacing:-1.5px;margin:18px 0}
@@ -92,7 +92,7 @@ export default async function Coaches({ searchParams }: { searchParams: Promise<
                   <span style={{ fontSize: 12, fontWeight: 700, color: "#5b5f7a" }}>Draft in your voice</span>
                   <div style={{ border: "2px solid #3049f0", borderRadius: 14, padding: "10px 12px", fontSize: 14, lineHeight: 1.45 }}>Down 3 lb in two weeks, nice work Maya! Friday&apos;s fine, just keep Wednesday as a rest day.</div>
                   <div style={{ display: "flex", gap: 8 }}>
-                    <span style={{ flex: 1, textAlign: "center", padding: 10, borderRadius: 999, background: "#3049f0", color: "#fff", fontWeight: 700, fontSize: 14 }}>Send</span>
+                    <span style={{ flex: 1, textAlign: "center", padding: 10, borderRadius: 999, background: "linear-gradient(110deg,#16c6b0,#14a8e6 50%,#2f86ff)", color: "#16183a", fontWeight: 700, fontSize: 14 }}>Send</span>
                     <span style={{ flex: 1, textAlign: "center", padding: 10, borderRadius: 999, background: "#e7e8f1", fontWeight: 700, fontSize: 14 }}>Edit</span>
                   </div>
                 </div>

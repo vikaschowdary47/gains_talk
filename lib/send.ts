@@ -2,7 +2,7 @@ import "server-only";
 import type { Channel, Contact, DB } from "./types";
 import { manualSendUrl } from "./channels";
 import { graphBase, graphVersion } from "./meta";
-import { igApi, igToken } from "./instagram";
+import { igApi, igToken, isOwnerData } from "./instagram";
 
 export interface SendResult {
   via: "api" | "manual";
@@ -13,14 +13,14 @@ export interface SendResult {
   externalId?: string;
 }
 
-export function whatsappApiReady(): boolean {
-  return Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
+export function whatsappApiReady(db?: DB): boolean {
+  return isOwnerData(db) && Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
 }
 export function instagramApiReady(db?: DB): boolean {
   return Boolean(igToken(db));
 }
-export function messengerApiReady(): boolean {
-  return Boolean(process.env.MESSENGER_PAGE_TOKEN);
+export function messengerApiReady(db?: DB): boolean {
+  return isOwnerData(db) && Boolean(process.env.MESSENGER_PAGE_TOKEN);
 }
 
 const isNumericId = (v: string) => /^\d{6,}$/.test(v);
@@ -77,7 +77,7 @@ export async function sendReply(contact: Contact, channel: Channel, text: string
   const linkHandle = (channel === "instagram" || channel === "messenger" ? handles.find((h) => !isNumericId(h)) : handles[0]) ?? handles[0];
   const manual = (error?: string): SendResult => ({ via: "manual", openUrl: manualSendUrl(channel, linkHandle, text), ...(error ? { error } : {}) });
 
-  if (channel === "whatsapp" && whatsappApiReady() && handles[0]) {
+  if (channel === "whatsapp" && whatsappApiReady(db) && handles[0]) {
     const err = await post(
       `${graphBase()}/${graphVersion()}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
       { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}` },
@@ -99,7 +99,7 @@ export async function sendReply(contact: Contact, channel: Channel, text: string
     return manual(`${explainMetaError("Instagram", err)} The reply is copied so you can send it yourself.`);
   }
 
-  if (channel === "messenger" && messengerApiReady() && apiId) {
+  if (channel === "messenger" && messengerApiReady(db) && apiId) {
     const err = await post(
       `${graphBase()}/${graphVersion()}/me/messages?access_token=${encodeURIComponent(process.env.MESSENGER_PAGE_TOKEN!)}`,
       {},

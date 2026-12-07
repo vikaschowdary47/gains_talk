@@ -30,7 +30,7 @@ const BADGE: Record<ChannelRow["state"], { label: string; bg: string; ink: strin
   manual: { label: "Share in", bg: "var(--amber-tint)", ink: "var(--amber-ink)" },
 };
 
-export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: number; ignoredCount: number; forwarding: string; emailReady: boolean; ai: boolean; storage: "redis" | "temporary" | "local"; notice?: string }) {
+export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: number; ignoredCount: number; forwarding: string; emailReady: boolean; ai: boolean; filesReady: boolean; notice?: string; owner?: boolean }) {
   const router = useRouter();
   const [toast, showToast] = useToast();
   useEffect(() => {
@@ -202,9 +202,9 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
         <section className="card" aria-labelledby="style-h" style={{ gap: 8 }}>
           <h2 id="style-h" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Drafts</h2>
           <p className="small muted" style={{ margin: 0 }}>{p.ai ? "Replies are drafted in your style." : "Drafts are basic templates right now."}</p>
-          {p.storage === "temporary" && (
+          {!p.filesReady && p.owner && (
             <p className="small" style={{ margin: 0, color: "var(--coral-ink)", fontWeight: 600 }}>
-              Data is stored temporarily and can reset. Connect Upstash Redis in Vercel to keep it.
+              Voice notes and check-in photos can&apos;t be saved yet. Add SUPABASE_SECRET_KEY in Vercel.
             </p>
           )}
           <Link href="/onboarding/voice?from=channels" className="btn btn-white">
@@ -217,6 +217,11 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
           <span>Client messages stay private to your account and are never used to train AI models.</span>
         </p>
         <button className="btn" style={{ background: "transparent", color: "var(--muted)", fontSize: 14 }} onClick={reset}>Start over with demo data</button>
+        {p.owner && (
+          <Link href="/team" className="btn btn-white">
+            <Icon name="share" size={18} /> Invite coaches
+          </Link>
+        )}
         <form method="post" action="/api/logout" style={{ display: "contents" }}>
           <button type="submit" className="btn" style={{ background: "transparent", color: "var(--muted)", fontSize: 14 }}>Log out</button>
         </form>

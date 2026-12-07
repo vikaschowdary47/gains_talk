@@ -48,7 +48,7 @@ export default function Privacy() {
       <h2>Who processes it for us</h2>
       <ul>
         <li><strong>Vercel</strong>: hosts the app.</li>
-        <li><strong>Upstash</strong>: stores the app&apos;s data.</li>
+        <li><strong>Supabase</strong>: stores the app&apos;s data and files, encrypted at rest.</li>
         <li><strong>Anthropic</strong>: writes reply drafts. Anthropic doesn&apos;t use this data to train its models.</li>
         <li><strong>Meta</strong>: delivers WhatsApp, Instagram and Messenger messages.</li>
       </ul>

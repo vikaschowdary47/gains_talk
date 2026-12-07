@@ -1,8 +1,8 @@
 /**
- * Owner login. One password (APP_PASSWORD in Vercel) unlocks the app.
- * The cookie holds an expiry and a signature, so it can't be forged, and
- * changing APP_PASSWORD signs every device out. Uses Web Crypto so it
- * runs in the proxy as well as in routes.
+ * Logins. The owner signs in with APP_PASSWORD; other coaches with their email
+ * and password. The cookie holds the coach, an expiry and a signature, so it
+ * can't be forged. Changing APP_PASSWORD (or AUTH_SECRET) signs everyone out.
+ * Uses Web Crypto so it runs in the proxy as well as in routes.
  */
 export const SESSION_COOKIE = "gt_session";
 export const SESSION_DAYS = 30;
@@ -30,19 +30,25 @@ function sameText(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export async function makeSession(): Promise<string | null> {
+/** A signed login cookie for one coach: "<coach>.<expiry>.<signature>". */
+export async function makeSession(coachId: string): Promise<string | null> {
   const key = secret();
-  if (!key) return null;
+  if (!key || !/^[\w-]+$/.test(coachId)) return null;
   const exp = String(Date.now() + SESSION_DAYS * 864e5);
-  return `${exp}.${await sign(exp, key)}`;
+  return `${coachId}.${exp}.${await sign(`${coachId}.${exp}`, key)}`;
+}
+
+/** The coach a login cookie belongs to, or null if it's missing, expired or forged. */
+export async function readSession(token: string | undefined): Promise<string | null> {
+  const key = secret();
+  if (!key || !token) return null;
+  const [coach, exp, sig] = token.split(".");
+  if (!coach || !exp || !sig || !(Number(exp) > Date.now())) return null;
+  return sameText(sig, await sign(`${coach}.${exp}`, key)) ? coach : null;
 }
 
 export async function validSession(token: string | undefined): Promise<boolean> {
-  const key = secret();
-  if (!key || !token) return false;
-  const [exp, sig] = token.split(".");
-  if (!exp || !sig || !(Number(exp) > Date.now())) return false;
-  return sameText(sig, await sign(exp, key));
+  return (await readSession(token)) !== null;
 }
 
 export async function passwordMatches(given: string): Promise<boolean> {

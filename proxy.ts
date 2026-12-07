@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, validSession } from "@/lib/auth";
 
 /** Pages and endpoints anyone can reach. Everything else needs the owner login. */
-const PUBLIC_PAGES = ["/coaches", "/login", "/privacy", "/terms", "/data-deletion"];
-const PUBLIC_API = ["/api/login", "/api/leads", "/api/webhooks/", "/api/intake/"];
+const PUBLIC_PAGES = ["/coaches", "/login", "/join", "/checkin", "/privacy", "/terms", "/data-deletion"];
+const PUBLIC_API = ["/api/login", "/api/join", "/api/checkin/", "/api/leads", "/api/webhooks/", "/api/intake/"];
 
 function isPublic(path: string): boolean {
   if (PUBLIC_PAGES.some((p) => path === p || path.startsWith(`${p}/`))) return true;
@@ -26,6 +26,7 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Skip Next's own files and anything with a file extension (icons, manifest).
-  matcher: ["/((?!_next/static|_next/image|.*\\.[a-zA-Z0-9]+$).*)"],
+  // Every API route (including /api/files/photo.jpg), plus pages. Skips Next's own
+  // files and static assets with a file extension (icons, manifest).
+  matcher: ["/api/:path*", "/((?!_next/static|_next/image|.*\\.[a-zA-Z0-9]+$).*)"],
 };

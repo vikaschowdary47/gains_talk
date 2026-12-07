@@ -1,6 +1,12 @@
 import "server-only";
 import type { DB } from "./types";
 import { graphBase, graphVersion } from "./meta";
+import { OWNER } from "./coach-context";
+
+/** Only the owner's workspace may use the app-wide Instagram/WhatsApp settings from Vercel. */
+export function isOwnerData(db?: DB): boolean {
+  return !db?.coachId || db.coachId === OWNER;
+}
 
 /**
  * Instagram API with Unified Login (what Meta offers newer apps): the coach taps
@@ -87,7 +93,8 @@ export async function igConnect(code: string): Promise<IgConnection> {
 
 /** The token to use for Instagram calls: the connected account first, then INSTAGRAM_TOKEN. */
 export function igToken(db?: DB): string | undefined {
-  return db?.settings.instagram?.token || process.env.INSTAGRAM_TOKEN?.trim() || undefined;
+  if (db?.settings.instagram?.token) return db.settings.instagram.token;
+  return isOwnerData(db) ? process.env.INSTAGRAM_TOKEN?.trim() || undefined : undefined;
 }
 
 /** Where Instagram API calls go: Unified Login (connected account) or a hand-pasted Instagram Login token. */
@@ -97,6 +104,7 @@ export const FB_BASE = () => G();
 export function igApi(db?: DB): { base: string; account: string } {
   const c = db?.settings.instagram;
   if (c) return { base: G(), account: c.userId };
+  if (!isOwnerData(db)) return { base: G(), account: "me" };
   if (db?.settings.igRoute) return db.settings.igRoute;
   // A token generated in the App Dashboard: Instagram user tokens start with "IG" and use
   // graph.instagram.com; business (system-user) tokens use graph.facebook.com and need the account ID.

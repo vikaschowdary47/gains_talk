@@ -18,7 +18,7 @@ const STATUS: Record<ClientStatus, { bg: string; ink: string }> = {
 
 type Filter = "all" | ClientStatus;
 
-export default function ClientsClient({ rows, hidden }: { rows: ClientRow[]; hidden: Hidden[] }) {
+export default function ClientsClient({ rows, hidden, owner }: { rows: ClientRow[]; hidden: Hidden[]; owner?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [showHidden, setShowHidden] = useState(false);
@@ -114,7 +114,7 @@ export default function ClientsClient({ rows, hidden }: { rows: ClientRow[]; hid
           ) : (
             <button type="button" className="link-btn" disabled={busy === "demo"} onClick={() => demo("POST")} style={{ background: "none", border: 0, color: "var(--primary)", fontWeight: 600, fontSize: 15, cursor: "pointer", minHeight: 44 }}>{busy === "demo" ? "Adding…" : "Try a demo client"}</button>
           )}
-          <Link href="/leads" style={{ fontWeight: 600, fontSize: 15, display: "inline-flex", alignItems: "center", minHeight: 44 }}>Coach sign-ups</Link>
+          {owner && <Link href="/leads" style={{ fontWeight: 600, fontSize: 15, display: "inline-flex", alignItems: "center", minHeight: 44 }}>Coach sign-ups</Link>}
         </div>
 
         {hidden.length > 0 && (

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { readDB } from "@/lib/store";
+import { notFound } from "next/navigation";
+import { ownerSignedIn, readDB } from "@/lib/store";
 import { timeLabel } from "@/lib/util";
 import { Icon } from "@/components/Icon";
 import { Sidebar } from "@/components/ui";
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 /** Coaches who signed up for early access on /coaches. */
 export default async function LeadsPage() {
+  if (!(await ownerSignedIn())) notFound();
   const db = await readDB();
   const leads = db.leads ?? [];
   return (

@@ -144,32 +144,25 @@ lib/privacy.ts       the privacy gate every incoming message passes through
 lib/ai.ts            Claude prompts: drafts, screenshot reading, wins
 lib/style.ts         natural-voice rules and the em dash clean-up
 lib/promises.ts      catches "I'll send..." in your replies
-lib/store.ts         data store: Redis on Vercel, JSON file locally
+lib/store.ts         readDB / updateDB: each coach's workspace
+lib/db/              Supabase: connection, tables mapping, files, token encryption
+lib/accounts.ts      coach accounts, invites, check-in links, sign-in throttling
+supabase/migrations/ database tables and security rules
 ```
 
 ## Deploy to Vercel
 
-Vercel's servers can't keep files, so the app stores its data in Redis there.
+Data lives in Supabase (Postgres plus a private file bucket). Full steps are in
+[SETUP.md](SETUP.md). In short:
 
-1. Import the GitHub repo in Vercel and deploy.
-2. In the Vercel project: **Storage → Create Database → Upstash for Redis** (free
-   tier) and connect it to the project. That adds `KV_REST_API_URL` and
-   `KV_REST_API_TOKEN` automatically.
-3. Add your other settings under **Settings → Environment Variables** (the same
-   names as `.env.local`: `ANTHROPIC_API_KEY`, `WHATSAPP_TOKEN`,
-   `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `META_APP_SECRET`,
-   `INTAKE_TOKEN`, ...).
-4. Redeploy. The WhatsApp webhook URL is then
+1. In Supabase, run `supabase/migrations/0001_initial_schema.sql` in the SQL Editor.
+2. In Vercel, add `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and
+   `DATA_ENCRYPTION_KEY`, plus your other settings (`APP_PASSWORD`,
+   `ANTHROPIC_API_KEY`, Meta tokens...).
+3. Redeploy. The WhatsApp webhook URL is
    `https://YOUR-APP.vercel.app/api/webhooks/whatsapp`.
-
-Without Redis the app still loads on Vercel, but data is temporary and the
-Channels screen says so.
 
 ## Before real users
 
-- **Storage:** `lib/store.ts` keeps everything in one JSON document. Locally it's
-  `data/db.json`; on Vercel it uses Redis (below). For many coaches, move to
-  Postgres. The rest of the app only calls `readDB`, `writeDB`, `updateDB`.
-- **Accounts:** there's no login yet. It's one coach per install.
 - **Privacy:** add a data processing agreement, delete-my-data, and tell clients
   an assistant helps their coach. Keep health details out of anything posted.

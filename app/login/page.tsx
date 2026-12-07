@@ -9,6 +9,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const next = safeNext(typeof sp.next === "string" ? sp.next : "/");
   const wrong = sp.error === "1";
+  const locked = sp.error === "locked";
+  const email = typeof sp.email === "string" ? sp.email : "";
   const ready = loginConfigured();
 
   return (
@@ -27,10 +29,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <>
             <input type="hidden" name="next" value={next} />
             <div className="field">
-              <label htmlFor="password">Password</label>
-              <input id="password" name="password" type="password" className="input" autoComplete="current-password" autoFocus required />
+              <label htmlFor="email">Email</label>
+              <input id="email" name="email" type="email" className="input" autoComplete="username" defaultValue={email} autoFocus />
             </div>
-            {wrong && <p className="small" role="alert" style={{ margin: 0, color: "var(--coral-ink)", fontWeight: 600 }}>That password didn&apos;t match. Try again.</p>}
+            <div className="field">
+              <label htmlFor="password">Password</label>
+              <input id="password" name="password" type="password" className="input" autoComplete="current-password" required />
+            </div>
+            {wrong && <p className="small" role="alert" style={{ margin: 0, color: "var(--coral-ink)", fontWeight: 600 }}>That email and password didn&apos;t match. Try again.</p>}
+            {locked && <p className="small" role="alert" style={{ margin: 0, color: "var(--coral-ink)", fontWeight: 600 }}>Too many tries. Wait 15 minutes, then log in again.</p>}
             <button type="submit" className="btn btn-primary">Log in</button>
           </>
         )}

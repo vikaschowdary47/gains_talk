@@ -34,7 +34,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   // A message that really came in from a platform (it has the platform's id) is answered for real,
   // even if the coach linked it to a sample client.
   const fake = msg.demo || (isSampleContact(contact) && !msg.externalId);
-  const result = fake ? { via: "demo" as const } : await sendReply(contact, msg.channel, text, db);
+  // A check-in came through GainsTalk's link; answer on the app the client usually messages from.
+  const channel = msg.channel === "checkin" ? replyChannelFor(db, contact.id) : msg.channel;
+  const result = fake ? { via: "demo" as const } : await sendReply(contact, channel, text, db);
 
   const promise = await updateDB((fresh) => {
     const m = fresh.messages.find((x) => x.id === id);
@@ -45,7 +47,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const out = {
       id: uid("m_"),
       clientId: msg.clientId,
-      channel: msg.channel,
+      channel,
       direction: "out" as const,
       text,
       at: new Date().toISOString(),
@@ -63,4 +65,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   });
 
   return Response.json({ ok: true, text, ...result, promise });
+}
+
+/** The app this client last messaged from (Instagram, WhatsApp...), else their first saved handle. */
+function replyChannelFor(db: Awaited<ReturnType<typeof readDB>>, clientId: string) {
+  const last = [...db.messages].reverse().find((m) => m.clientId === clientId && m.direction === "in" && m.channel !== "checkin");
+  const contact = db.contacts.find((c) => c.id === clientId);
+  return last?.channel ?? contact?.handles[0]?.channel ?? "texts";
 }

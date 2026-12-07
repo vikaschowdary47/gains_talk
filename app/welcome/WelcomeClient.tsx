@@ -8,7 +8,7 @@ import { LogoMark } from "@/components/Logo";
 import { Icon } from "@/components/Icon";
 import { postJSON } from "@/components/ui";
 
-const SPOTS: Record<Channel, CSSProperties> = {
+const SPOTS: Record<Exclude<Channel, "checkin">, CSSProperties> = {
   whatsapp: { left: 4, top: 8 },
   instagram: { left: "38%", top: 0 },
   messenger: { right: 2, top: 18 },

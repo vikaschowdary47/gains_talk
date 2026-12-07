@@ -1,3 +1,4 @@
+import { isOwnerData } from "@/lib/instagram";
 import LiveRefresh from "@/components/LiveRefresh";
 import { readDB } from "@/lib/store";
 import { clientRows } from "@/lib/queries";
@@ -13,7 +14,7 @@ export default async function ClientsPage() {
   return (
     <>
       <LiveRefresh />
-      <ClientsClient rows={clientRows(db)} hidden={hidden} />
+      <ClientsClient rows={clientRows(db)} hidden={hidden} owner={isOwnerData(db)} />
     </>
   );
 }

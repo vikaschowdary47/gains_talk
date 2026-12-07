@@ -1,4 +1,5 @@
 import { updateDB } from "@/lib/store";
+import { OWNER } from "@/lib/coach-context";
 import { uid } from "@/lib/util";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,6 @@ export async function POST(req: Request) {
     if (db.leads.length >= 2000) return;
     if (db.leads.some((l) => l.instagram.toLowerCase() === instagram.toLowerCase())) return;
     db.leads.unshift({ id: uid("lead_"), name, instagram, clients: clip(form.get("clients"), 20), channel: clip(form.get("channel"), 30), at: new Date().toISOString() });
-  });
+  }, OWNER);
   return Response.redirect(new URL("/coaches?sent=1#early-access", req.url), 303);
 }

@@ -8,6 +8,7 @@ import { Icon, Rings } from "@/components/Icon";
 import { Avatar, ChannelChip, Sidebar } from "@/components/ui";
 import RemoveClient from "./RemoveClient";
 import CatchUp from "./CatchUp";
+import CheckinLink from "./CheckinLink";
 import { igIdsOf } from "@/lib/ig-history";
 import { currentBrief } from "@/lib/brief";
 import { statSummary } from "@/lib/stats";
@@ -66,7 +67,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const lastIn = msgs.find((m) => m.direction === "in");
   const promises = db.promises.filter((p) => p.clientId === c.id).sort((a, b) => Number(a.done) - Number(b.done));
   const openPromises = promises.filter((p) => !p.done);
-  const channels = [...new Set([...c.handles.map((h) => h.channel), ...msgs.map((m) => m.channel)])];
+  const channels = [...new Set([...c.handles.map((h) => h.channel), ...msgs.map((m) => m.channel)])].filter((ch) => ch !== "checkin");
   const stats = statSummary(c.stats);
   const thread = msgs.slice(0, 30).reverse(); // oldest first, like a chat
   const tz = db.settings.timeZone || "America/Chicago";
@@ -83,6 +84,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const brief = currentBrief(db, c);
   const badge = { "check-in": ["Needs a check-in", "#FFF3D6", "#5A3E00"], "on-track": ["On track", "#DDF4E8", "#15603C"], steady: ["Steady", "#E7E8F1", "#2E3352"], new: ["Getting started", "#E7E8F1", "#2E3352"] }[brief.status];
   const tone = { warn: "#A8410F", good: "#15603C", info: "var(--muted)" } as const;
+  const lastCheckin = msgs.find((m) => m.channel === "checkin");
   const messageHref = waiting ? `/reply/${waiting.id}` : lastIn ? `/reply/${lastIn.id}?mode=nudge` : null;
   // The three numbers that matter most: problems first.
   const keySignals = [...brief.signals].sort((a, b) => (a.level === "warn" ? 0 : 1) - (b.level === "warn" ? 0 : 1)).slice(0, 3);
@@ -145,6 +147,10 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               </div>
             </section>
 
+            <section className="pad" aria-label="Weekly check-in">
+              <CheckinLink id={c.id} first={first} last={lastCheckin ? timeLabel(lastCheckin.at).toLowerCase() : undefined} />
+            </section>
+
             {lastIn && (
               <section className="pad stack-sm" aria-labelledby="latest">
                 <h2 id="latest" className="h2" style={{ fontSize: 18, margin: "0 4px" }}>Latest from {first}</h2>
@@ -188,9 +194,19 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                       {showDay && <p className="small muted center" style={{ margin: "10px 0 4px", fontWeight: 600 }}>{day}</p>}
                       <div style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start" }}>
                         <div style={{ maxWidth: "82%", display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start", gap: 3 }}>
-                          <div style={{ background: mine ? "var(--primary)" : "#EEEFF5", color: mine ? "#fff" : "var(--ink)", padding: "9px 13px", borderRadius: 18, borderBottomRightRadius: mine ? 6 : 18, borderBottomLeftRadius: mine ? 18 : 6, fontSize: 15, lineHeight: "21px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                          <div style={{ background: mine ? "var(--grad)" : "#EEEFF5", color: "var(--ink)", padding: "9px 13px", borderRadius: 18, borderBottomRightRadius: mine ? 6 : 18, borderBottomLeftRadius: mine ? 18 : 6, fontSize: 15, lineHeight: "21px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
                             {m.audioUrl ? <audio controls src={m.audioUrl} style={{ width: 220 }} /> : m.text}
                           </div>
+                          {m.photos && m.photos.length > 0 && (
+                            <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                              {m.photos.map((ph) => (
+                                <a key={ph} href={`/api/files/${ph}`} target="_blank" rel="noreferrer">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={`/api/files/${ph}`} alt={`${first}'s progress photo`} style={{ width: 92, height: 120, objectFit: "cover", borderRadius: 12 }} />
+                                </a>
+                              ))}
+                            </div>
+                          )}
                           <span className="small muted" style={{ fontSize: 12 }}>
                             {mine ? "You" : first}, {clock(m.at)}{m.channel !== "instagram" || c.handles.some((h) => h.channel !== "instagram") ? ` on ${CHANNELS[m.channel].label}` : ""}
                           </span>

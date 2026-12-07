@@ -1,31 +1,38 @@
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE, SESSION_DAYS, makeSession, passwordMatches, safeNext } from "@/lib/auth";
+import { makeSession, passwordMatches, safeNext } from "@/lib/auth";
+import { withSession } from "@/lib/session-cookie";
+import { checkLogin, recordLoginAttempt, tooManyLoginAttempts } from "@/lib/accounts";
+import { OWNER } from "@/lib/coach-context";
 
 export const dynamic = "force-dynamic";
 
+/** Coaches sign in with email and password; the owner can leave email blank and use APP_PASSWORD. */
 export async function POST(req: Request) {
   const form = await req.formData();
+  const email = String(form.get("email") ?? "").trim();
   const password = String(form.get("password") ?? "");
   const next = safeNext(String(form.get("next") ?? ""));
 
-  if (!(await passwordMatches(password))) {
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+  const back = (error: string) => {
+    const url = new URL("/login", req.url);
+    url.searchParams.set("error", error);
+    if (next !== "/") url.searchParams.set("next", next);
+    if (email) url.searchParams.set("email", email);
+    return NextResponse.redirect(url, 303);
+  };
+
+  if (await tooManyLoginAttempts(email, ip)) return back("locked");
+
+  let coach: string | null = null;
+  if (email) coach = await checkLogin(email, password);
+  if (!coach && (await passwordMatches(password))) coach = OWNER;
+  await recordLoginAttempt(email, ip, !!coach);
+
+  if (!coach) {
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
-    const back = new URL("/login", req.url);
-    back.searchParams.set("error", "1");
-    if (next !== "/") back.searchParams.set("next", next);
-    return NextResponse.redirect(back, 303);
+    return back("1");
   }
 
-  const token = await makeSession();
-  const res = NextResponse.redirect(new URL(next, req.url), 303);
-  if (token) {
-    res.cookies.set(SESSION_COOKIE, token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: SESSION_DAYS * 86400,
-    });
-  }
-  return res;
+  return withSession(NextResponse.redirect(new URL(next, req.url), 303), await makeSession(coach));
 }

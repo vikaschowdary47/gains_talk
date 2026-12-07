@@ -1,6 +1,6 @@
 import "server-only";
 import { readDB, updateDB } from "./store";
-import { FB_BASE, IG_BASE, igToken } from "./instagram";
+import { FB_BASE, IG_BASE, igToken, isOwnerData } from "./instagram";
 
 type Check = { label: string; ok: boolean; detail: string };
 
@@ -20,10 +20,10 @@ export async function checkInstagram(fix: boolean): Promise<{ checks: Check[]; c
   const db = await readDB();
   const token = igToken(db);
   const checks: Check[] = [];
-  if (!token) return { checks: [{ label: "Access token", ok: false, detail: "GainsTalk has no Instagram token. Add INSTAGRAM_TOKEN in Vercel and redeploy." }], canFix: false };
+  if (!token) return { checks: [{ label: "Access token", ok: false, detail: isOwnerData(db) ? "GainsTalk has no Instagram token. Add INSTAGRAM_TOKEN in Vercel and redeploy." : "Instagram isn't connected yet. Tap Connect Instagram." }], canFix: false };
 
   // Different Meta token types answer on different servers; try each and keep the one that works.
-  const envId = process.env.INSTAGRAM_ACCOUNT_ID?.trim();
+  const envId = isOwnerData(db) ? process.env.INSTAGRAM_ACCOUNT_ID?.trim() : db.settings.instagram?.userId;
   const tries: { base: string; account: string }[] = [
     { base: IG_BASE(), account: "me" },
     ...(envId ? [{ base: FB_BASE(), account: envId }, { base: IG_BASE(), account: envId }] : []),

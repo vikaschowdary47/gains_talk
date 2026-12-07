@@ -15,9 +15,11 @@ export const CHANNELS: Record<Channel, ChannelMeta> = {
   trainerize: { label: "Trainerize", tint: "#E6EEF5", ink: "#2F5470", icon: "app" },
   email: { label: "Email", tint: "#E3E8FF", ink: "#2638C9", icon: "mail" },
   texts: { label: "Texts", tint: "#FFF1C7", ink: "#5C4300", icon: "text" },
+  checkin: { label: "Check-in", tint: "#E8F7EF", ink: "#15603C", icon: "note" },
 };
 
-export const ALL_CHANNELS = Object.keys(CHANNELS) as Channel[];
+/** Apps messages come from. Check-ins arrive through GainsTalk's own link, so they're not listed. */
+export const ALL_CHANNELS = (Object.keys(CHANNELS) as Channel[]).filter((c) => c !== "checkin");
 
 export function isChannel(v: unknown): v is Channel {
   return typeof v === "string" && v in CHANNELS;
