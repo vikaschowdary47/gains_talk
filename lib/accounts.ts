@@ -59,10 +59,18 @@ export interface Member {
   teamRole: "admin" | "coach";
   /** The GainsTalk owner (signs in with APP_PASSWORD). */
   platformOwner: boolean;
+  /** They proved they own their email (a link we sent, or Google). */
+  emailVerified: boolean;
+  /** Logins started before this (ms) no longer work, e.g. after a password reset. */
+  sessionsValidAfter: number | null;
   createdAt: string;
 }
 
-type MemberRow = { id: string; name: string; email: string | null; team_id: string; team_role: "admin" | "coach"; role: string; created_at: Date };
+type MemberRow = {
+  id: string; name: string; email: string | null; team_id: string; team_role: "admin" | "coach"; role: string;
+  email_verified_at: Date | null; sessions_valid_after: Date | null; created_at: Date;
+};
+const MEMBER_COLUMNS = "id, name, email, team_id, team_role, role, email_verified_at, sessions_valid_after, created_at";
 
 const toMember = (r: MemberRow): Member => ({
   id: r.id,
@@ -71,20 +79,22 @@ const toMember = (r: MemberRow): Member => ({
   teamId: r.team_id,
   teamRole: r.team_role,
   platformOwner: r.role === "owner",
+  emailVerified: r.role === "owner" || !!r.email_verified_at,
+  sessionsValidAfter: r.sessions_valid_after ? r.sessions_valid_after.getTime() : null,
   createdAt: r.created_at.toISOString(),
 });
 
 /** A person by id, or null if their account no longer exists (removed coaches lose access at once). */
 export async function getMember(id: string): Promise<Member | null> {
   const [row] = await db()<MemberRow[]>`
-    select id, name, email, team_id, team_role, role, created_at from coaches where id = ${id}`;
+    select ${db().unsafe(MEMBER_COLUMNS)} from coaches where id = ${id}`;
   return row ? toMember(row) : null;
 }
 
 /** Everyone on a team, admins first. */
 export async function teamMembers(teamId: string): Promise<Member[]> {
   const rows = await db()<MemberRow[]>`
-    select id, name, email, team_id, team_role, role, created_at from coaches
+    select ${db().unsafe(MEMBER_COLUMNS)} from coaches
     where team_id = ${teamId} order by team_role = 'admin' desc, created_at`;
   return rows.map(toMember);
 }
@@ -195,8 +205,9 @@ async function insertPerson(tx: Tx, p: NewPerson, teamId: string | null): Promis
   const team = teamId ?? id;
   if (!teamId) await tx`insert into teams (id, name) values (${team}, ${name})`;
   await tx`
-    insert into coaches (id, role, name, email, password_hash, google_sub, team_id, team_role)
-    values (${id}, 'coach', ${name}, ${email}, ${p.passwordHash}, ${p.googleSub ?? null}, ${team}, ${teamId ? "coach" : "admin"})`;
+    insert into coaches (id, role, name, email, password_hash, google_sub, team_id, team_role, email_verified_at)
+    values (${id}, 'coach', ${name}, ${email}, ${p.passwordHash}, ${p.googleSub ?? null}, ${team}, ${teamId ? "coach" : "admin"},
+            ${p.googleSub ? new Date() : null})`;
   return { id, teamId: team };
 }
 
@@ -253,7 +264,10 @@ export async function googleSignIn(g: GoogleProfile, inviteCode?: string): Promi
       select id, team_id from coaches where google_sub = ${g.sub} or (email = ${email} and role = 'coach')
       order by google_sub = ${g.sub} desc limit 1`;
     if (known) {
-      await tx`update coaches set google_sub = ${g.sub} where id = ${known.id} and google_sub is null`;
+      // Google has confirmed the email, so it counts as verified.
+      await tx`
+        update coaches set google_sub = coalesce(google_sub, ${g.sub}), email_verified_at = coalesce(email_verified_at, now())
+        where id = ${known.id}`;
       return { id: known.id, teamId: known.team_id };
     }
     let teamId: string | null = null;
@@ -266,6 +280,68 @@ export async function googleSignIn(g: GoogleProfile, inviteCode?: string): Promi
     if (r.id && inviteCode) await tx`update coach_invites set used_by = ${r.id}, used_at = now() where code = ${inviteCode}`;
     return { ...r, isNew: true };
   });
+}
+
+/* ---------- Email links: reset password, verify email ---------- */
+
+export type EmailPurpose = "reset_password" | "verify_email";
+
+const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
+
+/** A one-time link token. Earlier unused links of the same kind stop working. */
+export async function createEmailToken(coachId: string, purpose: EmailPurpose, minutes: number): Promise<string> {
+  const token = randomToken(32);
+  await db().begin(async (tx) => {
+    await tx`update email_tokens set used_at = now() where coach_id = ${coachId} and purpose = ${purpose} and used_at is null`;
+    await tx`
+      insert into email_tokens (token_hash, coach_id, purpose, expires_at)
+      values (${hashToken(token)}, ${coachId}, ${purpose}, now() + make_interval(mins => ${minutes}))`;
+  });
+  return token;
+}
+
+/** Use a link token once. Returns whose it was, or null if it's wrong, used or expired. */
+export async function useEmailToken(token: string, purpose: EmailPurpose): Promise<string | null> {
+  if (!/^[\w-]{20,100}$/.test(token)) return null;
+  const [row] = await db()<{ coach_id: string }[]>`
+    update email_tokens set used_at = now()
+    where token_hash = ${hashToken(token)} and purpose = ${purpose} and used_at is null and expires_at > now()
+    returning coach_id`;
+  return row?.coach_id ?? null;
+}
+
+/** True if a reset link is still usable (for showing the form), without using it up. */
+export async function emailTokenValid(token: string, purpose: EmailPurpose): Promise<boolean> {
+  if (!/^[\w-]{20,100}$/.test(token)) return false;
+  const [row] = await db()`
+    select 1 from email_tokens where token_hash = ${hashToken(token)} and purpose = ${purpose} and used_at is null and expires_at > now()`;
+  return !!row;
+}
+
+/** Someone who can get a password reset email (not the owner, who uses APP_PASSWORD). */
+export async function personByEmail(email: string): Promise<{ id: string; name: string; email: string } | null> {
+  const [row] = await db()<{ id: string; name: string; email: string }[]>`
+    select id, name, email from coaches where email = ${normEmail(email)} and role = 'coach'`;
+  return row ?? null;
+}
+
+/**
+ * Set a new password. Every existing login for this person stops working, and
+ * their email counts as verified (they just used a link sent to it).
+ */
+export async function setPassword(coachId: string, password: string): Promise<{ error?: string; signedOutBefore?: number }> {
+  const bad = checkPassword(password);
+  if (bad) return { error: bad };
+  const hash = await hashPassword(password);
+  const cutoff = new Date();
+  await db()`
+    update coaches set password_hash = ${hash}, sessions_valid_after = ${cutoff}, email_verified_at = coalesce(email_verified_at, now())
+    where id = ${coachId}`;
+  return { signedOutBefore: cutoff.getTime() };
+}
+
+export async function markEmailVerified(coachId: string): Promise<void> {
+  await db()`update coaches set email_verified_at = coalesce(email_verified_at, now()) where id = ${coachId}`;
 }
 
 /* ---------- Sign-in throttling ---------- */

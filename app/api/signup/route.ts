@@ -3,6 +3,7 @@ import { makeSession } from "@/lib/auth";
 import { recordLoginAttempt, signUp, tooManyLoginAttempts } from "@/lib/accounts";
 import { readDB, writeDB } from "@/lib/store";
 import { withSession } from "@/lib/session-cookie";
+import { sendSignupEmails } from "@/lib/account-emails";
 
 export const dynamic = "force-dynamic";
 
@@ -30,5 +31,6 @@ export async function POST(req: Request) {
   const db = await readDB(r.teamId);
   db.settings.coachName = name.trim().split(/\s+/)[0] || db.settings.coachName;
   await writeDB(db);
+  await sendSignupEmails(req, { id: r.id, email, name: name.trim().split(/\s+/)[0] }, { verify: true });
   return withSession(NextResponse.redirect(new URL("/welcome", req.url), 303), await makeSession(r.id));
 }

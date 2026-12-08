@@ -5,6 +5,7 @@ import { googleSignIn, recordLoginAttempt, tooManyLoginAttempts } from "@/lib/ac
 import { GOOGLE_COOKIE, decodePending, finishSignIn } from "@/lib/google";
 import { readDB, writeDB } from "@/lib/store";
 import { withSession } from "@/lib/session-cookie";
+import { sendSignupEmails } from "@/lib/account-emails";
 
 export const dynamic = "force-dynamic";
 
@@ -48,8 +49,10 @@ export async function GET(req: Request) {
     db.settings.coachName = profile.name.split(" ")[0] || db.settings.coachName;
     await writeDB(db);
     dest = "/welcome";
+    await sendSignupEmails(req, { id: r.id, email: profile.email, name: profile.name.split(" ")[0] }, { verify: false });
   } else if (r.isNew) {
     dest = "/today";
+    await sendSignupEmails(req, { id: r.id, email: profile.email, name: profile.name.split(" ")[0] }, { verify: false, team: "your team" });
   }
   const res = withSession(NextResponse.redirect(new URL(dest, req.url), 303), await makeSession(r.id));
   res.cookies.set(GOOGLE_COOKIE, "", { path: "/api/auth/google", maxAge: 0 });

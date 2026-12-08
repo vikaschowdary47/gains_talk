@@ -15,8 +15,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const locked = sp.error === "locked";
   const gone = sp.error === "gone";
   const googleSetup = sp.error === "google-setup";
+  const signedOut = sp.error === "signed-out";
   // Messages passed back from Google sign-in are shown as they are.
-  const other = typeof sp.error === "string" && !["1", "locked", "gone", "google-setup"].includes(sp.error) ? sp.error.slice(0, 160) : "";
+  const other = typeof sp.error === "string" && !["1", "locked", "gone", "google-setup", "signed-out"].includes(sp.error) ? sp.error.slice(0, 160) : "";
   const google = googleReady();
   const email = typeof sp.email === "string" ? sp.email : "";
   const ready = loginConfigured();
@@ -47,13 +48,17 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               <input id="email" name="email" type="email" className="input" autoComplete="username" defaultValue={email} autoFocus />
             </div>
             <div className="field">
-              <label htmlFor="password">Password</label>
+              <span className="row" style={{ justifyContent: "space-between" }}>
+                <label htmlFor="password">Password</label>
+                <Link href="/forgot" className="small" style={{ fontWeight: 600 }}>Forgot password?</Link>
+              </span>
               <input id="password" name="password" type="password" className="input" autoComplete="current-password" required />
             </div>
             {wrong && <p className="small" role="alert" style={{ margin: 0, color: "var(--coral-ink)", fontWeight: 600 }}>That email and password didn&apos;t match. Try again.</p>}
             {gone && <p className="small" role="alert" style={{ margin: 0, color: "var(--coral-ink)", fontWeight: 600 }}>Your access to this team was removed. Ask your team admin if that&apos;s a mistake.</p>}
             {locked && <p className="small" role="alert" style={{ margin: 0, color: "var(--coral-ink)", fontWeight: 600 }}>Too many tries. Wait 15 minutes, then log in again.</p>}
             {googleSetup && <p className="small" role="alert" style={{ margin: 0, color: "var(--coral-ink)", fontWeight: 600 }}>Google sign-in isn&apos;t set up yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel.</p>}
+            {signedOut && <p className="small" role="alert" style={{ margin: 0, color: "var(--coral-ink)", fontWeight: 600 }}>Your password was changed, so you were logged out. Log in with the new one.</p>}
             {other && <p className="small" role="alert" style={{ margin: 0, color: "var(--coral-ink)", fontWeight: 600 }}>{other}</p>}
             <button type="submit" className="btn btn-primary">Log in</button>
             <p className="small muted" style={{ margin: 0, textAlign: "center" }}>

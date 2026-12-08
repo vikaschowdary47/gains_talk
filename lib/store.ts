@@ -3,7 +3,7 @@ import type { Access, DB } from "./types";
 import { clearSampleData, removeDuplicateReplies, seedDB } from "./seed";
 import { setTimeZone } from "./util";
 import { OWNER, contextTeam } from "./team-context";
-import { SESSION_COOKIE, readSession } from "./auth";
+import { SESSION_COOKIE, readSession, sessionIssuedAt } from "./auth";
 import { SaveConflict, deleteWorkspace, forgetSnapshot, hideFromCoach, loadWorkspace, saveWorkspace } from "./db/workspace";
 import { getMember, type Member } from "./accounts";
 import { readFile, saveFile } from "./db/files";
@@ -31,12 +31,18 @@ function tag(data: DB, team: string, access?: Access): DB {
  * the login page at once and never fall through to anyone else's data.
  */
 export async function currentMember(): Promise<Member | null> {
-  const id = await signedInCoach();
-  if (!id) return null;
-  const member = await getMember(id);
+  const login = await signedInLogin();
+  if (!login) return null;
+  const member = await getMember(login.id);
   if (!member) {
     const { redirect } = await import("next/navigation");
     redirect("/login?error=gone");
+    return null;
+  }
+  // A login from before a password reset doesn't count any more.
+  if (member.sessionsValidAfter && login.issuedAt < member.sessionsValidAfter) {
+    const { redirect } = await import("next/navigation");
+    redirect("/login?error=signed-out");
   }
   return member;
 }
@@ -68,14 +74,21 @@ async function accessFor(team: string, data: DB): Promise<Access> {
   return { memberId: member.id, role: "coach", name: member.name, editableClients: mine };
 }
 
-/** The coach signed in on this request, from the login cookie only, or null. */
-export async function signedInCoach(): Promise<string | null> {
+/** The login cookie on this request: whose it is and when it was issued, or null. */
+async function signedInLogin(): Promise<{ id: string; issuedAt: number } | null> {
   try {
     const { cookies } = await import("next/headers");
-    return await readSession((await cookies()).get(SESSION_COOKIE)?.value);
+    const token = (await cookies()).get(SESSION_COOKIE)?.value;
+    const id = await readSession(token);
+    return id && token ? { id, issuedAt: sessionIssuedAt(token) } : null;
   } catch {
     return null;
   }
+}
+
+/** The person id from the login cookie only, or null. */
+export async function signedInCoach(): Promise<string | null> {
+  return (await signedInLogin())?.id ?? null;
 }
 
 /** True only when the GainsTalk owner is signed in (never true for logged-out visitors). */

@@ -1,4 +1,5 @@
 "use client";
+import type React from "react";
 
 import { firstName } from "@/lib/util";
 import Link from "next/link";
@@ -41,6 +42,8 @@ export default function TodayClient(props: {
   clients: { id: string; name: string }[];
   defaultAngle: Angle;
   aiNotice?: string;
+  /** Shown above the hero: email reminders, "password changed", and so on. */
+  topNotice?: React.ReactNode;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("replies");
@@ -228,6 +231,7 @@ export default function TodayClient(props: {
   return (
     <main className="app has-nav">
       <Toast msg={toast} />
+      {props.topNotice}
       {props.aiNotice && (
         <div role="status" className="ai-notice" style={{ margin: "12px 16px 0", padding: "12px 14px", borderRadius: 16, background: "#FFF3D6", color: "#5A3E00", fontSize: 14, lineHeight: "20px", display: "flex", gap: 10, alignItems: "flex-start" }}>
           <strong style={{ flex: "none" }}>Drafts:</strong>

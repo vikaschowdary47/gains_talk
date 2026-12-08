@@ -47,6 +47,12 @@ export async function readSession(token: string | undefined): Promise<string | n
   return sameText(sig, await sign(`${coach}.${exp}`, key)) ? coach : null;
 }
 
+/** When a (valid) login cookie was issued, in ms. */
+export function sessionIssuedAt(token: string): number {
+  const exp = Number(token.split(".")[1]);
+  return exp - SESSION_DAYS * 864e5;
+}
+
 export async function validSession(token: string | undefined): Promise<boolean> {
   return (await readSession(token)) !== null;
 }

@@ -1,14 +1,16 @@
 import LiveRefresh from "@/components/LiveRefresh";
 import TimeZoneSync from "@/components/TimeZoneSync";
 import { redirect } from "next/navigation";
-import { myWork, readDB } from "@/lib/store";
+import { currentMember, myWork, readDB } from "@/lib/store";
+import VerifyEmailBanner from "@/components/VerifyEmailBanner";
 import { lastInbound, needsReply, quietClients } from "@/lib/queries";
 import { timeLabel, todayLabel } from "@/lib/util";
 import TodayClient from "./TodayClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function TodayPage() {
+export default async function TodayPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
   const db = myWork(await readDB());
   if (!db.settings.onboarded) redirect("/welcome");
   const byId = new Map(db.contacts.map((c) => [c.id, c]));
@@ -54,6 +56,18 @@ export default async function TodayPage() {
 
   const today = todayLabel();
 
+  // One notice at the top: the result of an email link, or a reminder to confirm the email.
+  const me = await currentMember();
+  const note = (text: string, tone: "good" | "bad") => (
+    <p role="status" style={{ margin: "12px 16px 0", padding: "12px 14px", borderRadius: 16, fontSize: 14, fontWeight: 600, background: tone === "good" ? "var(--mint-tint)" : "var(--coral-tint)", color: tone === "good" ? "var(--mint-ink)" : "var(--coral-ink)" }}>{text}</p>
+  );
+  const topNotice =
+    sp.email === "verified" ? note("Email confirmed. Thanks!", "good")
+    : sp.email === "link-expired" ? note("That link has expired. Send a new one below.", "bad")
+    : sp.password === "changed" ? note("Password changed. You've been logged out on your other devices.", "good")
+    : null;
+  const banner = me && !me.emailVerified && me.email ? <VerifyEmailBanner email={me.email} /> : null;
+
   return (
     <>
     <TimeZoneSync saved={db.settings.timeZone} />
@@ -68,6 +82,7 @@ export default async function TodayPage() {
       pending={pending}
       clients={db.contacts.filter((c) => c.isClient).map((c) => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name))}
       defaultAngle={db.settings.style.defaultAngle}
+      topNotice={<>{topNotice}{banner}</>}
       aiNotice={!process.env.ANTHROPIC_API_KEY ? "AI drafting is off, so replies use simple templates for now." : db.settings.aiStatus && !db.settings.aiStatus.ok ? db.settings.aiStatus.detail : undefined}
     />
     </>

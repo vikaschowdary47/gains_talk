@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, validSession } from "@/lib/auth";
 
 /** Pages and endpoints anyone can reach. Everything else needs the owner login. */
-const PUBLIC_PAGES = ["/coaches", "/login", "/signup", "/join", "/checkin", "/privacy", "/terms", "/data-deletion"];
-const PUBLIC_API = ["/api/login", "/api/signup", "/api/auth/google", "/api/join", "/api/checkin/", "/api/leads", "/api/webhooks/", "/api/intake/"];
+const PUBLIC_PAGES = ["/coaches", "/login", "/signup", "/forgot", "/reset", "/join", "/checkin", "/privacy", "/terms", "/data-deletion"];
+const PUBLIC_API = ["/api/login", "/api/signup", "/api/auth/google", "/api/password/", "/api/email/verify/", "/api/join", "/api/checkin/", "/api/leads", "/api/webhooks/", "/api/intake/"];
 
 function isPublic(path: string): boolean {
   if (PUBLIC_PAGES.some((p) => path === p || path.startsWith(`${p}/`))) return true;
