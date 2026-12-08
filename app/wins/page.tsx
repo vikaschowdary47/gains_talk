@@ -1,12 +1,12 @@
 import { firstName } from "@/lib/util";
-import { readDB } from "@/lib/store";
+import { myWork, readDB } from "@/lib/store";
 import { aiEnabled } from "@/lib/ai";
 import WinsClient from "./WinsClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function WinsPage() {
-  const db = await readDB();
+  const db = myWork(await readDB());
   const byId = new Map(db.contacts.map((c) => [c.id, c]));
   const wins = db.wins.map((w) => {
     const c = w.clientId ? byId.get(w.clientId) : undefined;

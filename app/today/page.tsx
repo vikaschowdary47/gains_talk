@@ -1,7 +1,7 @@
 import LiveRefresh from "@/components/LiveRefresh";
 import TimeZoneSync from "@/components/TimeZoneSync";
 import { redirect } from "next/navigation";
-import { readDB } from "@/lib/store";
+import { myWork, readDB } from "@/lib/store";
 import { lastInbound, needsReply, quietClients } from "@/lib/queries";
 import { timeLabel, todayLabel } from "@/lib/util";
 import TodayClient from "./TodayClient";
@@ -9,7 +9,7 @@ import TodayClient from "./TodayClient";
 export const dynamic = "force-dynamic";
 
 export default async function TodayPage() {
-  const db = await readDB();
+  const db = myWork(await readDB());
   if (!db.settings.onboarded) redirect("/welcome");
   const byId = new Map(db.contacts.map((c) => [c.id, c]));
 

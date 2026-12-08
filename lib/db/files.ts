@@ -4,8 +4,8 @@ import path from "node:path";
 
 /**
  * Voice notes and check-in photos, kept in a private Supabase Storage bucket
- * ("uploads"). Each file sits under its coach's folder (<coach>/<name>), and the
- * app only ever reads the signed-in coach's folder.
+ * ("uploads"). Each file sits under its team's folder (<team>/<name>), and the
+ * app only ever reads the signed-in team's folder.
  *
  * Needs SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SECRET_KEY.
  * The secret key bypasses all security rules, so it is server-only and lives in
@@ -29,9 +29,9 @@ export function fileStorageReady(): boolean {
 const SAFE_PART = /^[\w-]+$/;
 const SAFE_NAME = /^[\w.-]+$/;
 
-function objectPath(coachId: string, name: string): string {
-  if (!SAFE_PART.test(coachId) || !SAFE_NAME.test(name) || name.includes("..")) throw new Error("Bad file name");
-  return `${coachId}/${name}`;
+function objectPath(teamId: string, name: string): string {
+  if (!SAFE_PART.test(teamId) || !SAFE_NAME.test(name) || name.includes("..")) throw new Error("Bad file name");
+  return `${teamId}/${name}`;
 }
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -55,8 +55,8 @@ function localDir(): string {
   return path.resolve(/*turbopackIgnore: true*/ process.cwd(), process.env.DATA_DIR || "data", "uploads");
 }
 
-export async function saveFile(coachId: string, name: string, data: Buffer): Promise<void> {
-  const key = objectPath(coachId, name);
+export async function saveFile(teamId: string, name: string, data: Buffer): Promise<void> {
+  const key = objectPath(teamId, name);
   const cfg = storageConfig();
   if (!cfg) {
     const file = path.join(/*turbopackIgnore: true*/ localDir(), key);
@@ -78,10 +78,10 @@ export async function saveFile(coachId: string, name: string, data: Buffer): Pro
   if (!res.ok) throw new Error(`Couldn't save the file (${res.status}).`);
 }
 
-export async function readFile(coachId: string, name: string): Promise<Buffer | null> {
+export async function readFile(teamId: string, name: string): Promise<Buffer | null> {
   let key: string;
   try {
-    key = objectPath(coachId, name);
+    key = objectPath(teamId, name);
   } catch {
     return null;
   }

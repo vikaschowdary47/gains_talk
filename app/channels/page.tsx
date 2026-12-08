@@ -7,12 +7,33 @@ import { aiEnabled } from "@/lib/ai";
 import { instagramApiReady, messengerApiReady, whatsappApiReady } from "@/lib/send";
 import { instagramLoginReady, instagramMissing } from "@/lib/instagram";
 import ChannelsClient, { type ChannelRow } from "./ChannelsClient";
+import { Sidebar } from "@/components/ui";
+
+/** Team coaches don't manage channels: the team admin connects them once for everyone. */
+function CoachAccount({ name }: { name: string }) {
+  return (
+    <main className="app plain has-nav narrow">
+      <Sidebar />
+      <div className="pad stack">
+        <h1 className="display" style={{ fontSize: 30, lineHeight: "34px", fontWeight: 800, padding: "0 4px" }}>Account</h1>
+        <section className="card" style={{ gap: 8 }}>
+          <span style={{ fontSize: 16, fontWeight: 700 }}>{name}</span>
+          <span className="small muted">You&apos;re a coach on this team. Messages come in and go out through the team&apos;s Instagram and WhatsApp, which your team admin connects.</span>
+        </section>
+        <form method="post" action="/api/logout">
+          <button type="submit" className="btn btn-white" style={{ width: "100%" }}>Log out</button>
+        </form>
+      </div>
+    </main>
+  );
+}
 
 export const dynamic = "force-dynamic";
 
 export default async function ChannelsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const db = await readDB();
+  if (db.access?.role === "coach") return <CoachAccount name={db.access.name} />;
   const ig = db.settings.instagram;
   const igNotice =
     sp.ig === "connected" ? `Instagram connected${ig?.username ? ` as @${ig.username}` : ""}.`

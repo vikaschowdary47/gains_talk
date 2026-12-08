@@ -49,6 +49,10 @@ export interface Contact {
   demo?: boolean;
   /** Personal check-in link token (gainstalk.com/checkin/<token>). */
   checkinToken?: string;
+  /** The team coach who handles this client. Empty means the team admin does. */
+  coachId?: string;
+  /** Two-letter country code ("US", "IN"), set by the coach. Otherwise guessed from a phone number. */
+  country?: string;
 }
 
 /** What a client sent through their check-in link. */
@@ -133,6 +137,8 @@ export interface Message {
   checkin?: CheckinAnswers;
   /** Progress photos sent with a check-in (upload file names). */
   photos?: string[];
+  /** Who sent an outgoing reply (a coach's id), when someone on the team did. */
+  sentBy?: string;
 }
 
 export interface CoachPromise {
@@ -180,9 +186,18 @@ export interface PendingContact {
   firstSeen: string;
 }
 
+export interface TeamSettings {
+  /** Add "– <coach name>" to the end of replies sent by team coaches. */
+  signReplies: boolean;
+  /** Coaches can open clients who aren't theirs, view only. Off: those are hidden. */
+  coachesSeeAllClients: boolean;
+}
+
 export interface Settings {
   onboarded: boolean;
   coachName: string;
+  /** Team rules, set by the team admin. */
+  team?: TeamSettings;
   apps: Channel[];
   style: StyleSettings;
   forwardingLocalPart: string;
@@ -200,9 +215,22 @@ export interface Settings {
   instagram?: { userId: string; username?: string; token: string; expiresAt: string; connectedAt: string };
 }
 
+/** The person signed in, as far as one loaded copy of the data is concerned. */
+export interface Access {
+  /** The signed-in person's id, or null when code runs for the team itself (webhooks, check-in links). */
+  memberId: string | null;
+  role: "admin" | "coach";
+  /** Display name for signing replies. */
+  name: string;
+  /** Client ids this person may reply to and change. Null = all of them. */
+  editableClients: Set<string> | null;
+}
+
 export interface DB {
-  /** Which coach this data belongs to. Set when loaded, never saved. */
-  coachId?: string;
+  /** Which team this data belongs to. Set when loaded, never saved. */
+  teamId?: string;
+  /** Who is looking at it and what they may change. Set when loaded, never saved. */
+  access?: Access;
   version: number;
   settings: Settings;
   contacts: Contact[];

@@ -5,7 +5,7 @@ import { newCheckinToken } from "./accounts";
 
 /** The client's personal check-in link, made on first use. */
 export async function checkinUrl(db: DB, client: Contact, origin: string): Promise<string> {
-  if (!client.checkinToken) client.checkinToken = await newCheckinToken(db.coachId ?? "owner", client.id);
+  if (!client.checkinToken) client.checkinToken = await newCheckinToken(db.teamId ?? "owner", client.id);
   return `${(process.env.APP_URL || origin).replace(/\/$/, "")}/checkin/${client.checkinToken}`;
 }
 

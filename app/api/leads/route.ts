@@ -1,5 +1,5 @@
 import { updateDB } from "@/lib/store";
-import { OWNER } from "@/lib/coach-context";
+import { OWNER } from "@/lib/team-context";
 import { uid } from "@/lib/util";
 
 export const dynamic = "force-dynamic";

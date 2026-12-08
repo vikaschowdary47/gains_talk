@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Weekly check-in", robots: { index: f
 export default async function CheckinPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const target = await checkinTarget(token);
-  const db = target ? await readDB(target.coach) : null;
+  const db = target ? await readDB(target.team) : null;
   const client = db?.contacts.find((c) => c.id === target?.client && c.isClient);
   const lastWeight = [...(client?.stats ?? [])].reverse().find((s) => s.kind === "weight");
 
@@ -20,7 +20,7 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
     <main className="app plain narrow" style={{ minHeight: "100dvh", paddingBottom: 40 }}>
       <div className="pad stack" style={{ gap: 16, paddingTop: 24 }}>
         <div className="row" style={{ gap: 10 }}>
-          <LogoMark size={28} label="GainsTalk" />
+          <LogoMark size={28} variant="light" label="GainsTalk" />
           <span className="small muted">Check-in{db?.settings.coachName ? ` for coach ${db.settings.coachName}` : ""}</span>
         </div>
         {!client ? (

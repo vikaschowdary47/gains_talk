@@ -1,3 +1,4 @@
+import { isTeamAdmin } from "@/lib/store";
 import { updateDB } from "@/lib/store";
 import { addHandle } from "@/lib/ingest";
 import { findByHandle } from "@/lib/privacy";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
  * (a column copied from a spreadsheet or a coaching app's export works too).
  */
 export async function POST(req: Request) {
+  if (!(await isTeamAdmin())) return Response.json({ error: "Only the team admin can do this." }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as { channel?: Channel; text?: string };
   const channel: Channel = body.channel === "instagram" || body.channel === "email" || body.channel === "texts" ? body.channel : "whatsapp";
   const rows = String(body.text ?? "")

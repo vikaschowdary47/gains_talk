@@ -1,3 +1,4 @@
+import { isTeamAdmin } from "@/lib/store";
 import { updateDB } from "@/lib/store";
 import { ingest } from "@/lib/ingest";
 import { isChannel } from "@/lib/channels";
@@ -23,6 +24,7 @@ const SAMPLES: Record<Exclude<Channel, "checkin">, string[]> = {
 const STRANGERS = ["Jamie Brooks", "Taylor Kim", "Morgan Diaz", "Riley Chen", "Casey Nolan"];
 
 export async function POST(req: Request) {
+  if (!(await isTeamAdmin())) return Response.json({ error: "Only the team admin can do this." }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as { channel?: string; newPerson?: boolean };
   const channel: Exclude<Channel, "checkin"> = isChannel(body.channel) && body.channel !== "checkin" ? body.channel : "whatsapp";
   const text = SAMPLES[channel][Math.floor(Math.random() * SAMPLES[channel].length)];

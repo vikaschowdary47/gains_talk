@@ -1,12 +1,12 @@
 import "server-only";
 import crypto from "node:crypto";
 import { promisify } from "node:util";
-import { OWNER } from "./coach-context";
-import { db } from "./db/client";
+import { OWNER } from "./team-context";
+import { db, type Tx } from "./db/client";
 
 /**
- * Coach accounts, invite links, check-in links and the Instagram -> coach lookup.
- * Tables: coaches, coach_invites, checkin_links, instagram_connections, login_attempts.
+ * People, teams, invite links, check-in links and the Instagram -> team lookup.
+ * Tables: coaches (people), teams, coach_invites, checkin_links, instagram_connections, login_attempts.
  */
 
 const scrypt = promisify(crypto.scrypt) as (pw: string, salt: string, len: number) => Promise<Buffer>;
@@ -48,15 +48,56 @@ export function legacyPasswordHash(salt: string, hash: string): string {
   return `scrypt$${salt}$${hash}`;
 }
 
-/* ---------- Accounts ---------- */
+/* ---------- People and teams ---------- */
 
+/** A signed-in person: who they are, which team they're on, and their role there. */
+export interface Member {
+  id: string;
+  name: string;
+  email: string;
+  teamId: string;
+  teamRole: "admin" | "coach";
+  /** The GainsTalk owner (signs in with APP_PASSWORD). */
+  platformOwner: boolean;
+  createdAt: string;
+}
+
+type MemberRow = { id: string; name: string; email: string | null; team_id: string; team_role: "admin" | "coach"; role: string; created_at: Date };
+
+const toMember = (r: MemberRow): Member => ({
+  id: r.id,
+  name: r.name,
+  email: r.email ?? "",
+  teamId: r.team_id,
+  teamRole: r.team_role,
+  platformOwner: r.role === "owner",
+  createdAt: r.created_at.toISOString(),
+});
+
+/** A person by id, or null if their account no longer exists (removed coaches lose access at once). */
+export async function getMember(id: string): Promise<Member | null> {
+  const [row] = await db()<MemberRow[]>`
+    select id, name, email, team_id, team_role, role, created_at from coaches where id = ${id}`;
+  return row ? toMember(row) : null;
+}
+
+/** Everyone on a team, admins first. */
+export async function teamMembers(teamId: string): Promise<Member[]> {
+  const rows = await db()<MemberRow[]>`
+    select id, name, email, team_id, team_role, role, created_at from coaches
+    where team_id = ${teamId} order by team_role = 'admin' desc, created_at`;
+  return rows.map(toMember);
+}
+
+/** All accounts (teams) on GainsTalk, for the owner's list. */
 export async function listAccounts(): Promise<Account[]> {
   const rows = await db()<{ id: string; name: string; email: string; created_at: Date }[]>`
-    select id, name, email, created_at from coaches where role = 'coach' order by created_at`;
+    select id, name, email, created_at from coaches
+    where role = 'coach' and team_role = 'admin' order by created_at`;
   return rows.map((r) => ({ id: r.id, name: r.name, email: r.email, createdAt: r.created_at.toISOString() }));
 }
 
-/** The coach id for an email and password, or null. */
+/** The person id for an email and password, or null. */
 export async function checkLogin(email: string, password: string): Promise<string | null> {
   const [row] = await db()<{ id: string; password_hash: string | null }[]>`
     select id, password_hash from coaches where email = ${normEmail(email)} and role = 'coach'`;
@@ -65,52 +106,165 @@ export async function checkLogin(email: string, password: string): Promise<strin
   return row && ok ? row.id : null;
 }
 
-export async function accountName(coachId: string): Promise<string | undefined> {
-  if (coachId === OWNER) return undefined;
-  const [row] = await db()<{ name: string }[]>`select name from coaches where id = ${coachId}`;
-  return row?.name;
+/**
+ * Take a coach off a team. Their clients go back to the team admin, with every
+ * message kept, so the next coach picks up where they left off.
+ */
+export async function removeMember(teamId: string, memberId: string): Promise<boolean> {
+  return db().begin(async (tx) => {
+    const [m] = await tx`select 1 from coaches where id = ${memberId} and team_id = ${teamId} and team_role = 'coach'`;
+    if (!m) return false;
+    await tx`
+      update clients set assigned_coach_id = null, data = data - 'coachId', updated_at = now()
+      where team_id = ${teamId} and assigned_coach_id = ${memberId}`;
+    await tx`update workspaces set version = version + 1, updated_at = now() where team_id = ${teamId}`;
+    await tx`delete from coaches where id = ${memberId}`;
+    return true;
+  });
 }
 
 /* ---------- Invites ---------- */
 
-export async function createInvite(createdBy: string = OWNER): Promise<Invite> {
+export interface InviteDetails {
+  open: boolean;
+  /** Set when the invite adds a coach to an existing team. */
+  teamId?: string;
+  teamName?: string;
+}
+
+/** An invite for a new account (no team) or for joining a team as a coach. */
+export async function createInvite(createdBy: string, teamId: string | null): Promise<Invite> {
   const code = randomToken(12);
   const [row] = await db()<{ created_at: Date }[]>`
-    insert into coach_invites (code, created_by) values (${code}, ${createdBy}) returning created_at`;
+    insert into coach_invites (code, created_by, team_id) values (${code}, ${createdBy}, ${teamId}) returning created_at`;
   return { code, createdAt: row.created_at.toISOString() };
 }
 
-export async function listInvites(): Promise<Invite[]> {
+/** Invites for new accounts (teamId null) or for one team. */
+export async function listInvites(teamId: string | null): Promise<Invite[]> {
   const rows = await db()<{ code: string; created_at: Date; used_by: string | null; used_at: Date | null }[]>`
-    select code, created_at, used_by, used_at from coach_invites order by created_at desc limit 200`;
+    select code, created_at, used_by, used_at from coach_invites
+    where ${teamId === null ? db()`team_id is null` : db()`team_id = ${teamId}`}
+    order by created_at desc limit 200`;
   return rows.map((r) => ({ code: r.code, createdAt: r.created_at.toISOString(), usedBy: r.used_by ?? undefined, usedAt: iso(r.used_at) }));
 }
 
-export async function inviteOpen(code: string): Promise<boolean> {
-  const [row] = await db()`select 1 from coach_invites where code = ${code} and used_by is null`;
-  return !!row;
+export async function inviteDetails(code: string): Promise<InviteDetails> {
+  const [row] = await db()<{ used_by: string | null; team_id: string | null; team_name: string | null; admin_name: string | null }[]>`
+    select i.used_by, i.team_id, t.name as team_name,
+      (select name from coaches c where c.team_id = i.team_id and c.team_role = 'admin' order by created_at limit 1) as admin_name
+    from coach_invites i left join teams t on t.id = i.team_id
+    where i.code = ${code}`;
+  if (!row || row.used_by) return { open: false };
+  return { open: true, teamId: row.team_id ?? undefined, teamName: row.team_id ? row.team_name || row.admin_name || "your team" : undefined };
 }
 
-/** Create a coach from an unused invite. Returns the new coach id or a reason it failed. */
-export async function redeemInvite(code: string, name: string, email: string, password: string): Promise<{ id?: string; error?: string }> {
-  const e = normEmail(email);
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) || e.length > 200) return { error: "Enter a valid email address." };
-  if (password.length < 8) return { error: "Use a password with at least 8 characters." };
-  if (password.length > 200) return { error: "That password is too long." };
-  const passwordHash = await hashPassword(password);
-  const id = `c_${randomToken(9).replace(/[^A-Za-z0-9]/g, "")}`;
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+function checkPassword(password: string): string | undefined {
+  if (password.length < 8) return "Use a password with at least 8 characters.";
+  if (password.length > 200) return "That password is too long.";
+  return undefined;
+}
+
+export interface NewPerson {
+  name: string;
+  email: string;
+  /** scrypt hash, or null for someone who only signs in with Google. */
+  passwordHash: string | null;
+  googleSub?: string;
+}
+
+export interface Created {
+  id?: string;
+  /** The team they belong to. Equal to id when they got a new account of their own. */
+  teamId?: string;
+  error?: string;
+}
+
+/**
+ * Add a person inside an open transaction: to an existing team as a coach, or
+ * (teamId null) with a new account and team of their own that they run.
+ */
+async function insertPerson(tx: Tx, p: NewPerson, teamId: string | null): Promise<Created> {
+  const email = normEmail(p.email);
+  const [taken] = await tx`select 1 from coaches where email = ${email}`;
+  if (taken) return { error: "An account with this email already exists. Log in instead." };
+  const id = `c_${randomToken(9).replace(/[^A-Za-z0-9]/g, "")}`;
+  const name = p.name.trim().slice(0, 80) || email.split("@")[0];
+  const team = teamId ?? id;
+  if (!teamId) await tx`insert into teams (id, name) values (${team}, ${name})`;
+  await tx`
+    insert into coaches (id, role, name, email, password_hash, google_sub, team_id, team_role)
+    values (${id}, 'coach', ${name}, ${email}, ${p.passwordHash}, ${p.googleSub ?? null}, ${team}, ${teamId ? "coach" : "admin"})`;
+  return { id, teamId: team };
+}
+
+/** Use up an invite inside a transaction. Returns the team it adds people to (null = new account), or an error. */
+async function takeInvite(tx: Tx, code: string): Promise<{ teamId: string | null } | { error: string }> {
+  const [invite] = await tx<{ used_by: string | null; team_id: string | null }[]>`
+    select used_by, team_id from coach_invites where code = ${code} for update`;
+  if (!invite || invite.used_by) return { error: "This invite link has already been used or doesn't exist. Ask for a new one." };
+  return { teamId: invite.team_id };
+}
+
+/**
+ * Create a person from an unused invite. A team invite adds them to that team as
+ * a coach; any other invite gives them a new account (a team they run).
+ */
+export async function redeemInvite(code: string, name: string, email: string, password: string): Promise<Created> {
+  if (!EMAIL.test(normEmail(email)) || email.length > 200) return { error: "Enter a valid email address." };
+  const bad = checkPassword(password);
+  if (bad) return { error: bad };
+  const passwordHash = await hashPassword(password);
   return db().begin(async (tx) => {
-    // Lock the invite so the same link can't create two accounts.
-    const [invite] = await tx`select used_by from coach_invites where code = ${code} for update`;
-    if (!invite || invite.used_by) return { error: "This invite link has already been used or doesn't exist. Ask for a new one." };
-    const [taken] = await tx`select 1 from coaches where email = ${e}`;
-    if (taken) return { error: "An account with this email already exists. Log in instead." };
-    await tx`
-      insert into coaches (id, role, name, email, password_hash)
-      values (${id}, 'coach', ${name.trim().slice(0, 80) || e.split("@")[0]}, ${e}, ${passwordHash})`;
-    await tx`update coach_invites set used_by = ${id}, used_at = now() where code = ${code}`;
-    return { id };
+    const invite = await takeInvite(tx, code);
+    if ("error" in invite) return invite;
+    const r = await insertPerson(tx, { name, email, passwordHash }, invite.teamId);
+    if (r.id) await tx`update coach_invites set used_by = ${r.id}, used_at = now() where code = ${code}`;
+    return r;
+  });
+}
+
+/** Anyone can create their own account (and team) with email and password. */
+export async function signUp(name: string, email: string, password: string): Promise<Created> {
+  if (!EMAIL.test(normEmail(email)) || email.length > 200) return { error: "Enter a valid email address." };
+  const bad = checkPassword(password);
+  if (bad) return { error: bad };
+  const passwordHash = await hashPassword(password);
+  return db().begin((tx) => insertPerson(tx, { name, email, passwordHash }, null));
+}
+
+export interface GoogleProfile {
+  sub: string;
+  email: string;
+  name: string;
+}
+
+/**
+ * Sign in with Google. Finds the person by their Google id, then by email (Google
+ * has confirmed they own it), linking the two. Someone new gets an account: on the
+ * invite's team when they came from an invite link, otherwise their own.
+ */
+export async function googleSignIn(g: GoogleProfile, inviteCode?: string): Promise<Created & { isNew?: boolean }> {
+  const email = normEmail(g.email);
+  return db().begin(async (tx) => {
+    const [known] = await tx<{ id: string; team_id: string }[]>`
+      select id, team_id from coaches where google_sub = ${g.sub} or (email = ${email} and role = 'coach')
+      order by google_sub = ${g.sub} desc limit 1`;
+    if (known) {
+      await tx`update coaches set google_sub = ${g.sub} where id = ${known.id} and google_sub is null`;
+      return { id: known.id, teamId: known.team_id };
+    }
+    let teamId: string | null = null;
+    if (inviteCode) {
+      const invite = await takeInvite(tx, inviteCode);
+      if ("error" in invite) return invite;
+      teamId = invite.teamId;
+    }
+    const r = await insertPerson(tx, { name: g.name, email, passwordHash: null, googleSub: g.sub }, teamId);
+    if (r.id && inviteCode) await tx`update coach_invites set used_by = ${r.id}, used_at = now() where code = ${inviteCode}`;
+    return { ...r, isNew: true };
   });
 }
 
@@ -141,25 +295,25 @@ export async function recordLoginAttempt(email: string, ip: string, succeeded: b
 
 /* ---------- Instagram account -> coach ---------- */
 
-/** Which coach connected this Instagram account. Unknown accounts belong to the owner. */
-export async function coachForInstagram(instagramUserId: string | undefined): Promise<string> {
+/** Which team connected this Instagram account. Unknown accounts belong to the owner. */
+export async function teamForInstagram(instagramUserId: string | undefined): Promise<string> {
   if (!instagramUserId) return OWNER;
-  const [row] = await db()<{ coach_id: string }[]>`
-    select coach_id from instagram_connections where instagram_user_id = ${instagramUserId}`;
-  return row?.coach_id ?? OWNER;
+  const [row] = await db()<{ team_id: string }[]>`
+    select team_id from instagram_connections where instagram_user_id = ${instagramUserId}`;
+  return row?.team_id ?? OWNER;
 }
 
 /* ---------- Check-in links ---------- */
 
-export async function checkinTarget(token: string): Promise<{ coach: string; client: string } | undefined> {
+export async function checkinTarget(token: string): Promise<{ team: string; client: string } | undefined> {
   if (!/^[\w-]{6,64}$/.test(token)) return undefined;
-  const [row] = await db()<{ coach_id: string; client_id: string }[]>`
-    select coach_id, client_id from checkin_links where token = ${token}`;
-  return row ? { coach: row.coach_id, client: row.client_id } : undefined;
+  const [row] = await db()<{ team_id: string; client_id: string }[]>`
+    select team_id, client_id from checkin_links where token = ${token}`;
+  return row ? { team: row.team_id, client: row.client_id } : undefined;
 }
 
-export async function newCheckinToken(coachId: string, clientId: string): Promise<string> {
+export async function newCheckinToken(teamId: string, clientId: string): Promise<string> {
   const token = randomToken(12);
-  await db()`insert into checkin_links (token, coach_id, client_id) values (${token}, ${coachId}, ${clientId})`;
+  await db()`insert into checkin_links (token, team_id, client_id) values (${token}, ${teamId}, ${clientId})`;
   return token;
 }

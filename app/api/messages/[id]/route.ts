@@ -1,4 +1,4 @@
-import { readDB, updateDB } from "@/lib/store";
+import { canEdit, readDB, updateDB } from "@/lib/store";
 import { sendReply } from "@/lib/send";
 import { isSampleContact } from "@/lib/seed";
 import { detectPromise } from "@/lib/promises";
@@ -16,6 +16,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!msg) return Response.json({ error: "Message not found" }, { status: 404 });
   const contact = db.contacts.find((c) => c.id === msg.clientId);
   if (!contact) return Response.json({ error: "Client not found" }, { status: 404 });
+  // Checked before anything is sent: team coaches only answer their own clients.
+  if (!canEdit(db, contact.id)) return Response.json({ error: "This client is handled by another coach." }, { status: 403 });
 
   if (body.action === "skip") {
     await updateDB((fresh) => {
@@ -29,7 +31,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return Response.json({ error: "Send needs the reply text" }, { status: 400 });
   }
 
-  const text = enforceStyle(body.text, db.settings.style, db.settings.coachName);
+  let text = enforceStyle(body.text, db.settings.style, db.settings.coachName);
+  // Team rule: sign replies with the name of the coach who sent them.
+  const sender = db.access;
+  if (db.settings.team?.signReplies && sender?.role === "coach" && sender.name) text = `${text}\n– ${sender.name.split(" ")[0]}`;
   // Test messages and sample clients have made-up numbers: mark as replied, send nothing.
   // A message that really came in from a platform (it has the platform's id) is answered for real,
   // even if the coach linked it to a sample client.
@@ -52,6 +57,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       text,
       at: new Date().toISOString(),
       status: "info" as const,
+      ...(sender?.memberId ? { sentBy: sender.memberId } : {}),
     };
     fresh.messages.push({
       ...out,

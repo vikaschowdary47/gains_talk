@@ -1,3 +1,4 @@
+import { isTeamAdmin } from "@/lib/store";
 import { updateDB } from "@/lib/store";
 import { uid } from "@/lib/util";
 import type { Message, Stat } from "@/lib/types";
@@ -8,6 +9,7 @@ const DAY = 86_400_000;
 
 /** "Try a demo client": a made-up client with 3 weeks of chats, so every feature has something to show. */
 export async function POST() {
+  if (!(await isTeamAdmin())) return Response.json({ error: "Only the team admin can do this." }, { status: 403 });
   const now = Date.now();
   const at = (daysAgo: number, hour = 9) => {
     const d = new Date(now - daysAgo * DAY);
@@ -84,6 +86,7 @@ export async function POST() {
 
 /** Remove the demo client and everything attached to them. */
 export async function DELETE() {
+  if (!(await isTeamAdmin())) return Response.json({ error: "Only the team admin can do this." }, { status: 403 });
   const removed = await updateDB((db) => {
     const ids = new Set(db.contacts.filter((c) => c.demo).map((c) => c.id));
     db.contacts = db.contacts.filter((c) => !ids.has(c.id));

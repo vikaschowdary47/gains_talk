@@ -18,7 +18,20 @@ const STATUS: Record<ClientStatus, { bg: string; ink: string }> = {
 
 type Filter = "all" | ClientStatus;
 
-export default function ClientsClient({ rows, hidden, owner }: { rows: ClientRow[]; hidden: Hidden[]; owner?: boolean }) {
+type Row = ClientRow & { coachId: string; coachName?: string; country?: string };
+
+interface Props {
+  rows: Row[];
+  hidden: Hidden[];
+  owner?: boolean;
+  /** Team admin: can add clients and sees everyone. Coaches see their clients. */
+  admin: boolean;
+  me: string;
+  coaches: { id: string; name: string }[];
+  countries: { code: string; label: string }[];
+}
+
+export default function ClientsClient({ rows, hidden, owner, admin, me, coaches, countries }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [showHidden, setShowHidden] = useState(false);
@@ -37,6 +50,14 @@ export default function ClientsClient({ rows, hidden, owner }: { rows: ClientRow
   };
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
+  // Coach filter: "" everyone, "none" not assigned, "mine" for a coach, or a coach id.
+  const [coachFilter, setCoachFilter] = useState(admin ? "" : "mine");
+  const [countryFilter, setCountryFilter] = useState("");
+  const coachOk = (r: Row) =>
+    coachFilter === "" ||
+    (coachFilter === "none" && !r.coachId) ||
+    (coachFilter === "mine" && r.coachId === me) ||
+    r.coachId === coachFilter;
   const count = (s: ClientStatus) => rows.filter((r) => r.status === s).length;
   const filters: { key: Filter; label: string; fill: string; ink: string; dot: string }[] = [
     { key: "all", label: `All ${rows.length}`, fill: "var(--navy)", ink: "#fff", dot: "var(--peri)" },
@@ -44,23 +65,58 @@ export default function ClientsClient({ rows, hidden, owner }: { rows: ClientRow
     { key: "quiet", label: `Quiet ${count("quiet")}`, fill: "var(--coral)", ink: "var(--ink)", dot: "#D9481F" },
     { key: "track", label: `On track ${count("track")}`, fill: "var(--mint)", ink: "var(--ink)", dot: "var(--mint-ink)" },
   ];
-  const shown = rows.filter((r) => (filter === "all" || r.status === filter) && r.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = rows.filter(
+    (r) =>
+      (filter === "all" || r.status === filter) &&
+      coachOk(r) &&
+      (!countryFilter || r.country === countryFilter) &&
+      r.name.toLowerCase().includes(q.trim().toLowerCase()),
+  );
+  const someoneElses = !admin && rows.some((r) => r.coachId !== me);
 
   return (
     <main className="app plain has-nav">
       <div className="pad stack">
         <header className="row" style={{ justifyContent: "space-between", padding: "0 4px" }}>
           <h1 className="h1" style={{ fontSize: 36, lineHeight: "40px" }}>Clients</h1>
-          <Link href="/onboarding/clients?from=clients" className="btn btn-primary btn-round" aria-label="Choose who counts as a client">
-            <Icon name="plus" size={22} stroke={2.4} />
-          </Link>
+          {admin && (
+            <Link href="/onboarding/clients?from=clients" className="btn btn-primary btn-round" aria-label="Choose who counts as a client">
+              <Icon name="plus" size={22} stroke={2.4} />
+            </Link>
+          )}
         </header>
 
-        <div className="row" style={{ gap: 8, flexWrap: "wrap", padding: "0 4px", alignItems: "center" }}>
-          <span className="small muted" style={{ fontWeight: 600 }}>Add clients:</span>
-          <Link href="/import/instagram" className="btn btn-pill sm btn-white">From Instagram</Link>
-          <Link href="/import/whatsapp" className="btn btn-pill sm btn-white">From WhatsApp</Link>
-        </div>
+        {admin && (
+          <div className="row" style={{ gap: 8, flexWrap: "wrap", padding: "0 4px", alignItems: "center" }}>
+            <span className="small muted" style={{ fontWeight: 600 }}>Add clients:</span>
+            <Link href="/import/instagram" className="btn btn-pill sm btn-white">From Instagram</Link>
+            <Link href="/import/whatsapp" className="btn btn-pill sm btn-white">From WhatsApp</Link>
+          </div>
+        )}
+
+        {((admin && coaches.length > 0) || someoneElses || countries.length > 1) && (
+          <div className="row" style={{ gap: 8, padding: "0 4px" }}>
+            {admin && coaches.length > 0 && (
+              <select className="input" aria-label="Filter by coach" value={coachFilter} onChange={(e) => setCoachFilter(e.target.value)} style={{ flex: 1, minWidth: 0, height: 44 }}>
+                <option value="">All coaches</option>
+                <option value="none">Not assigned</option>
+                {coaches.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            )}
+            {someoneElses && (
+              <select className="input" aria-label="Whose clients" value={coachFilter} onChange={(e) => setCoachFilter(e.target.value)} style={{ flex: 1, minWidth: 0, height: 44 }}>
+                <option value="mine">My clients</option>
+                <option value="">Everyone&apos;s</option>
+              </select>
+            )}
+            {countries.length > 1 && (
+              <select className="input" aria-label="Filter by country" value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)} style={{ flex: 1, minWidth: 0, height: 44 }}>
+                <option value="">All countries</option>
+                {countries.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+              </select>
+            )}
+          </div>
+        )}
 
         <label className="search">
           <Icon name="search" size={18} stroke={2.2} />
@@ -98,6 +154,11 @@ export default function ClientsClient({ rows, hidden, owner }: { rows: ClientRow
                     <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                       <span className="pill" style={{ height: 24, background: STATUS[r.status].bg, color: STATUS[r.status].ink }}>{r.statusLabel}</span>
                       <ChannelChip channel={r.channelKey} />
+                      {r.country && <span className="small" style={{ fontWeight: 600 }} title={r.country}>{String.fromCodePoint(...[...r.country].map((ch) => 127397 + ch.charCodeAt(0)))}</span>}
+                      {admin && coaches.length > 0 && (
+                        <span className="small muted" style={{ fontWeight: 600 }}>{r.coachName ?? "Not assigned"}</span>
+                      )}
+                      {!admin && r.coachId !== me && <span className="small muted" style={{ fontWeight: 600 }}>{r.coachName ?? "Admin"} · view only</span>}
                     </span>
                   </span>
                   <span style={{ color: "#9A9CB0" }}><Icon name="chevron-right" size={16} stroke={2.4} /></span>
@@ -108,6 +169,7 @@ export default function ClientsClient({ rows, hidden, owner }: { rows: ClientRow
         )}
 
 
+        {admin && (
         <div className="row" style={{ gap: 16, flexWrap: "wrap", justifyContent: "center", padding: "8px 4px" }}>
           {rows.some((r) => r.demo) ? (
             <button type="button" className="link-btn" disabled={busy === "demo"} onClick={() => demo("DELETE")} style={{ background: "none", border: 0, color: "var(--primary)", fontWeight: 600, fontSize: 15, cursor: "pointer", minHeight: 44 }}>{busy === "demo" ? "Removing…" : "Remove demo client"}</button>
@@ -116,6 +178,7 @@ export default function ClientsClient({ rows, hidden, owner }: { rows: ClientRow
           )}
           {owner && <Link href="/leads" style={{ fontWeight: 600, fontSize: 15, display: "inline-flex", alignItems: "center", minHeight: 44 }}>Coach sign-ups</Link>}
         </div>
+        )}
 
         {hidden.length > 0 && (
           <section className="stack" style={{ gap: 8, marginTop: 8 }} aria-labelledby="hidden-h">

@@ -1,7 +1,10 @@
 import LiveRefresh from "@/components/LiveRefresh";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { readDB } from "@/lib/store";
+import { canEdit, readDB } from "@/lib/store";
+import { teamMembers } from "@/lib/accounts";
+import { COUNTRIES, countryOf, flag } from "@/lib/countries";
+import ClientSetup from "./ClientSetup";
 import { timeLabel, firstName } from "@/lib/util";
 import { CHANNELS } from "@/lib/channels";
 import { Icon, Rings } from "@/components/Icon";
@@ -59,6 +62,13 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const c = db.contacts.find((x) => x.id === id && x.isClient);
   if (!c) notFound();
 
+  // Team: who handles this client, and whether the person looking may act on them.
+  const editable = canEdit(db, c.id);
+  const isAdmin = db.access?.role !== "coach";
+  const members = db.teamId ? await teamMembers(db.teamId) : [];
+  const coach = members.find((m) => m.id === c.coachId);
+  const country = countryOf(c);
+
   type Tab = "summary" | "chat" | "progress" | "notes";
   const tab: Tab = (["summary", "chat", "progress", "notes"] as const).find((t) => t === sp.tab) ?? "summary";
 
@@ -85,7 +95,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const badge = { "check-in": ["Needs a check-in", "#FFF3D6", "#5A3E00"], "on-track": ["On track", "#DDF4E8", "#15603C"], steady: ["Steady", "#E7E8F1", "#2E3352"], new: ["Getting started", "#E7E8F1", "#2E3352"] }[brief.status];
   const tone = { warn: "#A8410F", good: "#15603C", info: "var(--muted)" } as const;
   const lastCheckin = msgs.find((m) => m.channel === "checkin");
-  const messageHref = waiting ? `/reply/${waiting.id}` : lastIn ? `/reply/${lastIn.id}?mode=nudge` : null;
+  const messageHref = !editable ? null : waiting ? `/reply/${waiting.id}` : lastIn ? `/reply/${lastIn.id}?mode=nudge` : null;
   // The three numbers that matter most: problems first.
   const keySignals = [...brief.signals].sort((a, b) => (a.level === "warn" ? 0 : 1) - (b.level === "warn" ? 0 : 1)).slice(0, 3);
   const tabs: [Tab, string][] = [["summary", "Summary"], ["chat", "Chat"], ["progress", "Progress"], ["notes", "Notes"]];
@@ -112,6 +122,11 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               <span style={{ fontSize: 12, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: badge[1], color: badge[2] }}>{badge[0]}</span>
               {channels.map((ch) => <ChannelChip key={ch} channel={ch} />)}
             </div>
+            {(coach || country) && (
+              <span style={{ fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,0.78)" }}>
+                {[country && `${flag(country)} ${COUNTRIES[country] ?? country}`, coach && `Coach: ${coach.name}`].filter(Boolean).join(" · ")}
+              </span>
+            )}
           </div>
         </div>
       </header>
@@ -122,6 +137,12 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
             <Link key={k} href={k === "summary" ? `/clients/${c.id}` : `/clients/${c.id}?tab=${k}`} aria-current={tab === k ? "page" : undefined} scroll={false}>{label}</Link>
           ))}
         </nav>
+
+        {!editable && (
+          <p className="small" role="status" style={{ margin: "12px 16px 0", padding: "10px 12px", borderRadius: 12, background: "var(--amber-tint)", color: "var(--amber-ink)", fontWeight: 600 }}>
+            {coach ? `${coach.name}'s client` : "Not your client"}. You can look, but only {coach ? coach.name : "their coach"} can reply.
+          </p>
+        )}
 
         {tab === "summary" && (
           <>
@@ -147,9 +168,25 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               </div>
             </section>
 
-            <section className="pad" aria-label="Weekly check-in">
-              <CheckinLink id={c.id} first={first} last={lastCheckin ? timeLabel(lastCheckin.at).toLowerCase() : undefined} />
-            </section>
+            {editable && (
+              <section className="pad" aria-label="Weekly check-in">
+                <CheckinLink id={c.id} first={first} last={lastCheckin ? timeLabel(lastCheckin.at).toLowerCase() : undefined} />
+              </section>
+            )}
+
+            {(isAdmin || editable) && (
+              <section className="pad" aria-label="Coach and country">
+                <ClientSetup
+                  id={c.id}
+                  coaches={isAdmin && members.some((m) => m.teamRole === "coach") ? members.filter((m) => m.teamRole === "coach").map((m) => ({ id: m.id, name: m.name })) : undefined}
+                  coachId={c.coachId}
+                  canEditCountry={editable}
+                  country={country}
+                  countryGuessed={!!country && !c.country}
+                  countries={Object.entries(COUNTRIES).sort((a, b) => a[1].localeCompare(b[1]))}
+                />
+              </section>
+            )}
 
             {lastIn && (
               <section className="pad stack-sm" aria-labelledby="latest">
@@ -292,7 +329,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                     {c.about ? `Not enough to go on yet. Notes appear once ${first} talks about goals, training, food or their week.` : `Nothing here yet. GainsTalk can read ${first}'s messages and note their goals, injuries, schedule and preferences.`}
                   </p>
                 )}
-                <CatchUp id={c.id} hasInstagram={hasInstagram} />
+                {editable && <CatchUp id={c.id} hasInstagram={hasInstagram} />}
               </div>
             </section>
             {promises.length > 0 && (
@@ -308,9 +345,11 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                 ))}
               </section>
             )}
-            <section className="pad" aria-label="Remove client">
-              <RemoveClient id={c.id} name={c.name} />
-            </section>
+            {isAdmin && (
+              <section className="pad" aria-label="Remove client">
+                <RemoveClient id={c.id} name={c.name} />
+              </section>
+            )}
           </>
         )}
       </div>

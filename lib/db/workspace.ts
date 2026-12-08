@@ -22,6 +22,13 @@ export class SaveConflict extends Error {
   }
 }
 
+/** A team coach tried to change something that isn't theirs (another coach's client, team settings...). */
+export class NotAllowed extends Error {
+  constructor(what: string) {
+    super(`Not allowed: ${what}`);
+  }
+}
+
 type Item = { id: string };
 type Columns = Record<string, string | number | boolean | null>;
 
@@ -43,7 +50,7 @@ const COLLECTIONS: Collection[] = [
   {
     key: "contacts",
     table: "clients",
-    columns: (c: DB["contacts"][number]) => ({ name: c.name ?? "", is_client: !!c.isClient }),
+    columns: (c: DB["contacts"][number]) => ({ name: c.name ?? "", is_client: !!c.isClient, assigned_coach_id: c.coachId ?? null }),
   },
   {
     key: "messages",
@@ -87,6 +94,85 @@ interface Snapshot {
 
 const snapshots = new WeakMap<DB, Snapshot>();
 
+/**
+ * Rows a team coach isn't allowed to see are taken out of their copy and kept
+ * here, so saving their copy puts them back untouched.
+ */
+const hiddenRows = new WeakMap<DB, Record<string, { full: Item[]; hidden: Set<string> }>>();
+
+/** The client a row belongs to, for permission checks. */
+function clientOf(key: Collection["key"], item: Record<string, unknown>): string | undefined {
+  if (key === "contacts") return item.id as string;
+  if (key === "messages" || key === "promises" || key === "wins") return (item.clientId as string) || undefined;
+  return undefined;
+}
+
+/**
+ * Narrow a loaded workspace to what a team coach may see: their clients (or all
+ * clients when the team allows it), and none of the team-only lists.
+ */
+export function hideFromCoach(data: DB, visibleClients: Set<string> | null): void {
+  const stash: Record<string, { full: Item[]; hidden: Set<string> }> = {};
+  for (const c of COLLECTIONS) {
+    const full = (data[c.key] ?? []) as Item[];
+    const teamOnly = c.key === "pending" || c.key === "leads";
+    const hidden = new Set<string>();
+    for (const item of full) {
+      const client = clientOf(c.key, item as unknown as Record<string, unknown>);
+      if (teamOnly || (visibleClients && (!client || !visibleClients.has(client)))) hidden.add(item.id);
+    }
+    if (!hidden.size) continue;
+    stash[c.key] = { full, hidden };
+    (data as unknown as Record<string, Item[]>)[c.key] = full.filter((x) => !hidden.has(x.id));
+  }
+  hiddenRows.set(data, stash);
+}
+
+/** Put hidden rows back where they were, around whatever the coach changed. */
+function withHiddenRows(data: DB, key: Collection["key"]): Item[] {
+  const visible = (data[key] ?? []) as Item[];
+  const stash = hiddenRows.get(data)?.[key];
+  if (!stash) return visible;
+  const queue = [...visible];
+  const out: Item[] = [];
+  for (const item of stash.full) {
+    if (stash.hidden.has(item.id)) out.push(item);
+    else if (queue.length) out.push(queue.shift()!);
+  }
+  return out.concat(queue);
+}
+
+/** Who is saving, when it's a team coach: the clients they may change. */
+export interface CoachLimits {
+  editableClients: Set<string>;
+}
+
+const contentOf = (key: string | undefined) => (key ? key.slice(key.indexOf("|") + 1) : undefined);
+
+function checkCoachChanges(c: Collection, before: Map<string, string> | undefined, items: Item[], limits: CoachLimits) {
+  const after = new Map(items.map((x) => [x.id, JSON.stringify(x)]));
+  const touched: Record<string, unknown>[] = [];
+  for (const [id, json] of after) {
+    const old = contentOf(before?.get(id));
+    if (old === json) continue; // unchanged (moving position is fine)
+    touched.push(JSON.parse(json));
+    if (old) touched.push(JSON.parse(old));
+  }
+  for (const [id, key] of before ?? []) if (!after.has(id)) touched.push(JSON.parse(contentOf(key)!));
+  for (const row of touched) {
+    if (c.key === "pending" || c.key === "leads") throw new NotAllowed(`team ${c.table}`);
+    const client = clientOf(c.key, row);
+    if (!client || !limits.editableClients.has(client)) throw new NotAllowed(`a client who isn't yours`);
+  }
+  if (c.key === "contacts") {
+    // Only the team admin assigns clients.
+    for (const [id, json] of after) {
+      const old = contentOf(before?.get(id));
+      if (old && (JSON.parse(old).coachId ?? null) !== (JSON.parse(json).coachId ?? null)) throw new NotAllowed("assigning clients");
+    }
+  }
+}
+
 const rowKey = (item: unknown, position: number) => `${position}|${JSON.stringify(item)}`;
 
 type Instagram = NonNullable<Settings["instagram"]>;
@@ -101,7 +187,7 @@ function takeSnapshot(data: DB, version: number): Snapshot {
   const rows: Snapshot["rows"] = {};
   for (const c of COLLECTIONS) {
     const map = new Map<string, string>();
-    ((data[c.key] ?? []) as Item[]).forEach((item, i) => map.set(item.id, rowKey(item, i)));
+    withHiddenRows(data, c.key).forEach((item, i) => map.set(item.id, rowKey(item, i)));
     rows[c.table] = map;
   }
   return {
@@ -115,20 +201,20 @@ function takeSnapshot(data: DB, version: number): Snapshot {
 }
 
 /** The coach's workspace, or null if they don't have one yet. */
-export async function loadWorkspace(coachId: string): Promise<DB | null> {
+export async function loadWorkspace(teamId: string): Promise<DB | null> {
   const sql = db();
   const [ws] = await sql<{ settings: Settings; webhook_log: DB["webhookLog"]; data_version: number; version: string }[]>`
-    select settings, webhook_log, data_version, version from workspaces where coach_id = ${coachId}`;
+    select settings, webhook_log, data_version, version from workspaces where team_id = ${teamId}`;
   if (!ws) return null;
 
   const [lists, [ig]] = await Promise.all([
     Promise.all(
       COLLECTIONS.map((c) => sql<{ data: Item }[]>`
-        select data from ${sql(c.table)} where coach_id = ${coachId} order by position, id`),
+        select data from ${sql(c.table)} where team_id = ${teamId} order by position, id`),
     ),
     sql<{ instagram_user_id: string; username: string | null; access_token_encrypted: string; expires_at: Date | null; connected_at: Date }[]>`
       select instagram_user_id, username, access_token_encrypted, expires_at, connected_at
-      from instagram_connections where coach_id = ${coachId}`,
+      from instagram_connections where team_id = ${teamId}`,
   ]);
 
   const settings: Settings = { ...ws.settings };
@@ -163,25 +249,26 @@ export async function loadWorkspace(coachId: string): Promise<DB | null> {
  * Save the changes made to a loaded workspace (or create it).
  * With `checkVersion`, throws SaveConflict if someone else saved first.
  */
-export async function saveWorkspace(coachId: string, data: DB, opts: { checkVersion: boolean }): Promise<void> {
+export async function saveWorkspace(teamId: string, data: DB, opts: { checkVersion: boolean; coach?: CoachLimits }): Promise<void> {
   const before = snapshots.get(data);
   const after = takeSnapshot(data, 0);
   const { rest, instagram } = splitSettings(data.settings);
 
   const newVersion = await db().begin(async (tx) => {
     const [ws] = await tx<{ version: string }[]>`
-      select version from workspaces where coach_id = ${coachId} for update`;
+      select version from workspaces where team_id = ${teamId} for update`;
 
     let version: number;
     if (!ws) {
       if (before && before.version > 0) throw new SaveConflict();
       await tx`
-        insert into workspaces (coach_id, settings, webhook_log, data_version, version)
-        values (${coachId}, ${tx.json(rest as never)}, ${tx.json((data.webhookLog ?? []) as never)}, ${data.version}, 1)`;
+        insert into workspaces (team_id, settings, webhook_log, data_version, version)
+        values (${teamId}, ${tx.json(rest as never)}, ${tx.json((data.webhookLog ?? []) as never)}, ${data.version}, 1)`;
       version = 1;
     } else {
       if (opts.checkVersion && before && Number(ws.version) !== before.version) throw new SaveConflict();
-      const settingsChanged = !before || before.settings !== after.settings || before.webhookLog !== after.webhookLog || before.dataVersion !== after.dataVersion;
+      // Team settings are the admin's: a coach's copy never writes them.
+      const settingsChanged = !opts.coach && (!before || before.settings !== after.settings || before.webhookLog !== after.webhookLog || before.dataVersion !== after.dataVersion);
       const [row] = await tx<{ version: string }[]>`
         update workspaces set
           ${settingsChanged
@@ -189,13 +276,16 @@ export async function saveWorkspace(coachId: string, data: DB, opts: { checkVers
             : tx``}
           version = version + 1,
           updated_at = now()
-        where coach_id = ${coachId}
+        where team_id = ${teamId}
         returning version`;
       version = Number(row.version);
     }
 
-    for (const c of COLLECTIONS) await saveCollection(tx, coachId, c, data, before?.rows[c.table], after.rows[c.table]);
-    if (!before || before.instagram !== after.instagram) await saveInstagram(tx, coachId, instagram);
+    if (opts.coach) {
+      for (const c of COLLECTIONS) checkCoachChanges(c, before?.rows[c.table], withHiddenRows(data, c.key), opts.coach);
+    }
+    for (const c of COLLECTIONS) await saveCollection(tx, teamId, c, data, before?.rows[c.table], after.rows[c.table]);
+    if (!opts.coach && (!before || before.instagram !== after.instagram)) await saveInstagram(tx, teamId, instagram);
     return version;
   });
 
@@ -205,27 +295,27 @@ export async function saveWorkspace(coachId: string, data: DB, opts: { checkVers
 
 async function saveCollection(
   tx: Tx,
-  coachId: string,
+  teamId: string,
   c: Collection,
   data: DB,
   before: Map<string, string> | undefined,
   after: Map<string, string>,
 ) {
-  const items = (data[c.key] ?? []) as Item[];
+  const items = withHiddenRows(data, c.key);
   const changed = items
     .map((item, position) => ({ item, position }))
     .filter(({ item }) => before?.get(item.id) !== after.get(item.id));
   const removed = before ? [...before.keys()].filter((id) => !after.has(id)) : [];
 
   if (removed.length) {
-    await tx`delete from ${tx(c.table)} where coach_id = ${coachId} and id in ${tx(removed)}`;
+    await tx`delete from ${tx(c.table)} where team_id = ${teamId} and id in ${tx(removed)}`;
   }
   if (!changed.length) return;
 
   // A list can briefly hold the same id twice; keep the last copy.
   const byId = new Map(changed.map((x) => [x.item.id, x]));
   const rows = [...byId.values()].map(({ item, position }) => ({
-    coach_id: coachId,
+    team_id: teamId,
     id: item.id,
     position,
     ...c.columns(item as never),
@@ -233,27 +323,27 @@ async function saveCollection(
     updated_at: new Date(),
   }));
   const columns = Object.keys(rows[0]);
-  const updates = columns.filter((col) => col !== "coach_id" && col !== "id");
+  const updates = columns.filter((col) => col !== "team_id" && col !== "id");
 
   for (let i = 0; i < rows.length; i += 500) {
     await tx`
       insert into ${tx(c.table)} ${tx(rows.slice(i, i + 500) as never, columns)}
-      on conflict (coach_id, id) do update set
+      on conflict (team_id, id) do update set
       ${tx.unsafe(updates.map((col) => `"${col}" = excluded."${col}"`).join(", "))}`;
   }
 }
 
-async function saveInstagram(tx: Tx, coachId: string, ig: Instagram | undefined) {
+async function saveInstagram(tx: Tx, teamId: string, ig: Instagram | undefined) {
   if (!ig?.userId || !ig.token) {
-    await tx`delete from instagram_connections where coach_id = ${coachId}`;
+    await tx`delete from instagram_connections where team_id = ${teamId}`;
     return;
   }
   // One Instagram account belongs to one coach: connecting it here unlinks it elsewhere.
-  await tx`delete from instagram_connections where instagram_user_id = ${ig.userId} and coach_id <> ${coachId}`;
+  await tx`delete from instagram_connections where instagram_user_id = ${ig.userId} and team_id <> ${teamId}`;
   await tx`
-    insert into instagram_connections (coach_id, instagram_user_id, username, access_token_encrypted, expires_at, connected_at)
-    values (${coachId}, ${ig.userId}, ${ig.username ?? null}, ${encryptSecret(ig.token)}, ${isoOrNull(ig.expiresAt)}, ${isoOrNull(ig.connectedAt) ?? new Date().toISOString()})
-    on conflict (coach_id) do update set
+    insert into instagram_connections (team_id, instagram_user_id, username, access_token_encrypted, expires_at, connected_at)
+    values (${teamId}, ${ig.userId}, ${ig.username ?? null}, ${encryptSecret(ig.token)}, ${isoOrNull(ig.expiresAt)}, ${isoOrNull(ig.connectedAt) ?? new Date().toISOString()})
+    on conflict (team_id) do update set
       instagram_user_id = excluded.instagram_user_id,
       username = excluded.username,
       access_token_encrypted = excluded.access_token_encrypted,
@@ -262,14 +352,14 @@ async function saveInstagram(tx: Tx, coachId: string, ig: Instagram | undefined)
 }
 
 /** Remove everything in a coach's workspace (used by "Start over"). Early-access leads are kept. */
-export async function deleteWorkspace(coachId: string): Promise<void> {
+export async function deleteWorkspace(teamId: string): Promise<void> {
   await db().begin(async (tx) => {
     for (const c of COLLECTIONS) {
-      if (c.key !== "leads") await tx`delete from ${tx(c.table)} where coach_id = ${coachId}`;
+      if (c.key !== "leads") await tx`delete from ${tx(c.table)} where team_id = ${teamId}`;
     }
-    await tx`delete from checkin_links where coach_id = ${coachId}`;
-    await tx`delete from instagram_connections where coach_id = ${coachId}`;
-    await tx`delete from workspaces where coach_id = ${coachId}`;
+    await tx`delete from checkin_links where team_id = ${teamId}`;
+    await tx`delete from instagram_connections where team_id = ${teamId}`;
+    await tx`delete from workspaces where team_id = ${teamId}`;
   });
 }
 

@@ -6,7 +6,10 @@ import { withSession } from "@/lib/session-cookie";
 
 export const dynamic = "force-dynamic";
 
-/** A coach accepts an invite: creates their account and their own empty workspace, then lands in the app. */
+/**
+ * Someone accepts an invite. A team invite adds them as a coach and they land on
+ * their clients. Any other invite creates their own account and empty workspace.
+ */
 export async function POST(req: Request) {
   const form = await req.formData();
   const code = String(form.get("code") ?? "");
@@ -21,8 +24,11 @@ export async function POST(req: Request) {
     if (email) back.searchParams.set("email", email);
     return NextResponse.redirect(back, 303);
   }
+  if (r.teamId !== r.id) {
+    return withSession(NextResponse.redirect(new URL("/today", req.url), 303), await makeSession(r.id));
+  }
   // Create their empty workspace now, with their name on it.
-  const db = await readDB(r.id);
+  const db = await readDB(r.teamId);
   db.settings.coachName = name.trim().split(/\s+/)[0] || db.settings.coachName;
   const { writeDB } = await import("@/lib/store");
   await writeDB(db);

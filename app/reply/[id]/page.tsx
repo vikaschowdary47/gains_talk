@@ -1,6 +1,6 @@
 import LiveRefresh from "@/components/LiveRefresh";
 import { notFound } from "next/navigation";
-import { readDB } from "@/lib/store";
+import { canEdit, readDB } from "@/lib/store";
 import { timeLabel } from "@/lib/util";
 import ReplyClient from "./ReplyClient";
 
@@ -12,7 +12,8 @@ export default async function ReplyPage({ params, searchParams }: { params: Prom
   const db = await readDB();
   const msg = db.messages.find((m) => m.id === id);
   const contact = msg && db.contacts.find((c) => c.id === msg.clientId);
-  if (!msg || !contact) notFound();
+  // Only the client's own coach (or the admin) can open the reply screen.
+  if (!msg || !contact || !canEdit(db, contact.id)) notFound();
 
   const thread = db.messages
     .filter((m) => m.clientId === contact.id)

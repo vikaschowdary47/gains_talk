@@ -9,8 +9,8 @@ import { igApi, igToken } from "@/lib/instagram";
 import { findByHandle } from "@/lib/privacy";
 import { uid } from "@/lib/util";
 import type { DB } from "@/lib/types";
-import { coachForInstagram } from "@/lib/accounts";
-import { runAsCoach } from "@/lib/coach-context";
+import { teamForInstagram } from "@/lib/accounts";
+import { runAsTeam } from "@/lib/team-context";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +46,8 @@ export async function POST(req: Request) {
   }
   const entries = payload.entry ?? [];
   // Each coach's Instagram account sends its own DMs; put them in that coach's inbox.
-  const coach = await coachForInstagram(entries.find((e) => e.id)?.id);
-  return runAsCoach(coach, () => handle(entries));
+  const coach = await teamForInstagram(entries.find((e) => e.id)?.id);
+  return runAsTeam(coach, () => handle(entries));
 }
 
 type IgEntry = { id?: string; messaging?: IgEvent[]; changes?: { field?: string; value?: IgEvent }[] };

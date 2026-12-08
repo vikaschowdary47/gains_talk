@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { makeSession, passwordMatches, safeNext } from "@/lib/auth";
 import { withSession } from "@/lib/session-cookie";
 import { checkLogin, recordLoginAttempt, tooManyLoginAttempts } from "@/lib/accounts";
-import { OWNER } from "@/lib/coach-context";
+import { OWNER } from "@/lib/team-context";
 
 export const dynamic = "force-dynamic";
 

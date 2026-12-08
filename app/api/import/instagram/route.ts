@@ -1,3 +1,4 @@
+import { isTeamAdmin } from "@/lib/store";
 import { after } from "next/server";
 import { readDB, updateDB } from "@/lib/store";
 import { addHandle } from "@/lib/ingest";
@@ -18,6 +19,7 @@ export const maxDuration = 60;
  * The page sends a few people at a time so it can show progress.
  */
 export async function POST(req: Request) {
+  if (!(await isTeamAdmin())) return Response.json({ error: "Only the team admin can do this." }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as { people?: IgPerson[]; history?: boolean };
   const people = (body.people ?? []).filter((p) => p && /^\d{6,}$/.test(String(p.igsid))).slice(0, 12);
   if (people.length === 0) return Response.json({ error: "Pick at least one person." }, { status: 400 });

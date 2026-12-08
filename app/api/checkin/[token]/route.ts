@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { checkinTarget } from "@/lib/accounts";
-import { runAsCoach } from "@/lib/coach-context";
+import { runAsTeam } from "@/lib/team-context";
 import { parseAnswers, saveCheckin } from "@/lib/checkin";
 import { saveUpload, updateDB } from "@/lib/store";
 import { refreshBrief } from "@/lib/brief";
@@ -27,14 +27,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
   for (const f of form.getAll("photos").slice(0, MAX_PHOTOS)) {
     if (!(f instanceof File) || !f.type.startsWith("image/") || f.size === 0 || f.size > MAX_PHOTO_BYTES) continue;
     const name = `${uid("ph_")}.jpg`;
-    await saveUpload(name, Buffer.from(await f.arrayBuffer()), target.coach);
+    await saveUpload(name, Buffer.from(await f.arrayBuffer()), target.team);
     photos.push(name);
   }
 
   const empty = Object.entries(answers).every(([k, v]) => k === "unit" || v === undefined) && photos.length === 0;
   if (empty) return Response.json({ error: "Fill in at least one answer." }, { status: 400 });
 
-  return runAsCoach(target.coach, async () => {
+  return runAsTeam(target.team, async () => {
     const ok = await updateDB((db) => {
       const client = db.contacts.find((c) => c.id === target.client && c.isClient);
       if (!client) return false;
@@ -42,7 +42,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
       return true;
     });
     if (!ok) return Response.json({ error: "Your coach isn't using this link anymore." }, { status: 410 });
-    after(() => runAsCoach(target.coach, () => refreshBrief(target.client).catch(() => false)));
+    after(() => runAsTeam(target.team, () => refreshBrief(target.client).catch(() => false)));
     return Response.json({ ok: true });
   });
 }

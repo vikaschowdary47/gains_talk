@@ -1,11 +1,11 @@
 import "server-only";
 import type { DB } from "./types";
 import { graphBase, graphVersion } from "./meta";
-import { OWNER } from "./coach-context";
+import { OWNER } from "./team-context";
 
 /** Only the owner's workspace may use the app-wide Instagram/WhatsApp settings from Vercel. */
 export function isOwnerData(db?: DB): boolean {
-  return !db?.coachId || db.coachId === OWNER;
+  return !db?.teamId || db.teamId === OWNER;
 }
 
 /**

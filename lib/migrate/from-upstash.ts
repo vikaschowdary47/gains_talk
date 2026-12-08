@@ -1,6 +1,6 @@
 import "server-only";
 import type { DB } from "../types";
-import { OWNER } from "../coach-context";
+import { OWNER } from "../team-context";
 import { db } from "../db/client";
 import { loadWorkspace, saveWorkspace, deleteWorkspace } from "../db/workspace";
 import { saveFile } from "../db/files";
@@ -90,9 +90,11 @@ export async function copyFromUpstash(opts: { overwrite: boolean }): Promise<Cop
   const old: OldAccounts = rawAccounts ? JSON.parse(rawAccounts) : {};
   for (const a of old.accounts ?? []) {
     if (!/^[\w-]+$/.test(a.id)) continue;
+    // Each old account becomes its own team, run by that coach.
+    await sql`insert into teams (id, name) values (${a.id}, ${a.name ?? ""}) on conflict (id) do nothing`;
     await sql`
-      insert into coaches (id, role, name, email, password_hash, created_at)
-      values (${a.id}, 'coach', ${a.name ?? ""}, ${a.email.toLowerCase()}, ${legacyPasswordHash(a.salt, a.hash)}, ${a.createdAt ?? new Date().toISOString()})
+      insert into coaches (id, role, name, email, password_hash, team_id, team_role, created_at)
+      values (${a.id}, 'coach', ${a.name ?? ""}, ${a.email.toLowerCase()}, ${legacyPasswordHash(a.salt, a.hash)}, ${a.id}, 'admin', ${a.createdAt ?? new Date().toISOString()})
       on conflict (id) do nothing`;
     report.coaches++;
   }
@@ -108,7 +110,7 @@ export async function copyFromUpstash(opts: { overwrite: boolean }): Promise<Cop
   const dbKeys = (await keysMatching(`${PREFIX}:db*`)).filter((k) => k === `${PREFIX}:db` || k.startsWith(`${PREFIX}:db:`));
   for (const key of dbKeys) {
     const coach = key === `${PREFIX}:db` ? OWNER : key.slice(`${PREFIX}:db:`.length);
-    const [known] = await sql`select 1 from coaches where id = ${coach}`;
+    const [known] = await sql`select 1 from teams where id = ${coach}`;
     if (!known) continue;
     const raw = await redis<string | null>(["GET", key]);
     if (!raw) continue;
@@ -128,10 +130,10 @@ export async function copyFromUpstash(opts: { overwrite: boolean }): Promise<Cop
 
   // 3. Check-in links (only for clients whose coach exists).
   for (const [token, t] of Object.entries(old.checkins ?? {})) {
-    const [known] = await sql`select 1 from coaches where id = ${t.coach}`;
+    const [known] = await sql`select 1 from teams where id = ${t.coach}`;
     if (!known) continue;
     await sql`
-      insert into checkin_links (token, coach_id, client_id) values (${token}, ${t.coach}, ${t.client})
+      insert into checkin_links (token, team_id, client_id) values (${token}, ${t.coach}, ${t.client})
       on conflict (token) do nothing`;
     report.checkinLinks++;
   }

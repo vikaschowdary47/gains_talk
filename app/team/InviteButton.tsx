@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 
-export default function InviteButton() {
+export default function InviteButton({ kind, title, hint }: { kind: "team" | "account"; title: string; hint: string }) {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const make = async () => {
     setBusy(true);
-    const r = await fetch("/api/team/invite", { method: "POST" }).then((x) => x.json()).catch(() => ({}));
+    const r = await fetch("/api/team/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind }) }).then((x) => x.json()).catch(() => ({}));
     setBusy(false);
     if (r.url) { setUrl(r.url); setCopied(false); }
   };
@@ -19,8 +19,8 @@ export default function InviteButton() {
   };
   return (
     <section className="card" style={{ gap: 10 }}>
-      <span style={{ fontSize: 16, fontWeight: 700 }}>Invite a coach</span>
-      <span className="small muted">Make a one-time link and send it to them. They pick their own email and password.</span>
+      <span style={{ fontSize: 16, fontWeight: 700 }}>{title}</span>
+      <span className="small muted">{hint}</span>
       {url ? (
         <>
           <code style={{ fontSize: 13, wordBreak: "break-all", background: "var(--bg, #F4F4F8)", padding: "10px 12px", borderRadius: 12 }}>{url}</code>

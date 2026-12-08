@@ -1,3 +1,4 @@
+import { isTeamAdmin } from "@/lib/store";
 import { cookies } from "next/headers";
 import { updateDB } from "@/lib/store";
 import { igConnect } from "@/lib/instagram";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** Instagram sends the coach back here after sign-in. */
 export async function GET(req: Request) {
+  if (!(await isTeamAdmin())) return Response.json({ error: "Only the team admin can do this." }, { status: 403 });
   const url = new URL(req.url);
   const back = (q: Record<string, string>) => Response.redirect(new URL(`/channels?${new URLSearchParams(q)}`, req.url), 302);
   const jar = await cookies();

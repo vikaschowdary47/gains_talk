@@ -5,5 +5,6 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const db = await readDB();
-  redirect(db.settings.onboarded ? "/today" : "/welcome");
+  // Team coaches skip setup: the team admin already did it.
+  redirect(db.settings.onboarded || db.access?.role === "coach" ? "/today" : "/welcome");
 }

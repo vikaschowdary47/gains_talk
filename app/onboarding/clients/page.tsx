@@ -1,9 +1,13 @@
+import { redirect } from "next/navigation";
+import { isTeamAdmin } from "@/lib/store";
 import { readDB } from "@/lib/store";
 import ChooseClientsClient from "./ChooseClientsClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function ChooseClientsPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+  // Setup and adding clients are for the team admin.
+  if (!(await isTeamAdmin())) redirect("/today");
   const { from } = await searchParams;
   const db = await readDB();
   const people = db.contacts.map((c) => ({

@@ -1,3 +1,4 @@
+import { isTeamAdmin } from "@/lib/store";
 import { after } from "next/server";
 import { logPendingStats } from "@/lib/stats";
 import { addHandle } from "@/lib/ingest";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 
 /** Onboarding + settings: apps, who counts as a client, texting style. */
 export async function POST(req: Request) {
+  if (!(await isTeamAdmin())) return Response.json({ error: "Only the team admin can do this." }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as {
     apps?: string[];
     clients?: Record<string, boolean>;
