@@ -32,6 +32,22 @@ export async function GET(req: Request) {
   if (!code) return fail("Google sign-in didn't finish. Try again.");
   if (await tooManyLoginAttempts("", ip)) return fail("Too many tries. Wait 15 minutes, then try again.");
 
+  try {
+    return await finish(req, code, pending, ip, fail);
+  } catch (err) {
+    // Never a blank error page: log the real reason for Vercel's logs, show a plain message.
+    console.error("google sign-in failed:", err instanceof Error ? err.message : err);
+    return fail("Couldn't sign you in with Google. Try again in a minute.");
+  }
+}
+
+async function finish(
+  req: Request,
+  code: string,
+  pending: NonNullable<ReturnType<typeof decodePending>>,
+  ip: string,
+  fail: (message: string) => NextResponse,
+) {
   const profile = await finishSignIn(req, code, pending.verifier);
   if ("error" in profile) {
     await recordLoginAttempt("", ip, false);

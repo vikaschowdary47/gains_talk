@@ -3,9 +3,23 @@ import { GOOGLE_COOKIE, encodePending, googleReady, safeNext, startSignIn } from
 
 export const dynamic = "force-dynamic";
 
+function mainOrigin(): string | null {
+  try {
+    return process.env.APP_URL ? new URL(process.env.APP_URL).origin : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Start "Continue with Google". ?invite=<code> joins a team; ?next=/path is where to land. */
 export async function GET(req: Request) {
   const url = new URL(req.url);
+  // Google only accepts the addresses registered with it. Opened from a Vercel preview
+  // link or the bare domain? Start again on the main address (APP_URL) so it always matches.
+  const main = mainOrigin();
+  if (process.env.VERCEL && main && url.origin !== main) {
+    return NextResponse.redirect(new URL(url.pathname + url.search, main));
+  }
   if (!googleReady()) {
     const back = new URL("/login", req.url);
     back.searchParams.set("error", "google-setup");

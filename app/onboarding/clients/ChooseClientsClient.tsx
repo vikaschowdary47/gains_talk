@@ -25,6 +25,8 @@ export default function ChooseClientsClient({ people, pending, from }: { people:
   const likely = visible.filter((p) => p.isClient);
   const others = visible.filter((p) => !p.isClient);
   const count = Object.values(on).filter(Boolean).length;
+  // A brand-new account has no chats yet: nothing to search or pick from.
+  const empty = people.length === 0 && pending.length === 0;
 
   const save = async () => {
     setBusy(true);
@@ -86,11 +88,22 @@ export default function ChooseClientsClient({ people, pending, from }: { people:
           </p>
         </div>
 
+        {empty && (
+          <section className="card stack-sm" aria-labelledby="empty-h">
+            <h2 id="empty-h" style={{ fontSize: 17, fontWeight: 800, margin: 0 }}>No chats yet</h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              Add your clients by name now, or skip this. Once you connect an app or send clients their link, people who message you show up here to pick from.
+            </p>
+          </section>
+        )}
+
+        {!empty && (
         <label className="search">
           <Icon name="search" size={18} stroke={2.2} />
           <span className="sr-only">Search people</span>
           <input type="search" placeholder="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
+        )}
 
         {pending.length > 0 && (
           <section className="stack-sm" aria-labelledby="new-h">
@@ -110,10 +123,12 @@ export default function ChooseClientsClient({ people, pending, from }: { people:
           </section>
         )}
 
-        <section className="stack-sm" aria-labelledby="likely-h">
-          <h2 id="likely-h" className="label">Looks like clients</h2>
-          <ul className="group">{likely.map((p) => <Row key={p.id} p={p} />)}</ul>
-        </section>
+        {likely.length > 0 && (
+          <section className="stack-sm" aria-labelledby="likely-h">
+            <h2 id="likely-h" className="label">Looks like clients</h2>
+            <ul className="group">{likely.map((p) => <Row key={p.id} p={p} />)}</ul>
+          </section>
+        )}
 
         {others.length > 0 && (
           <section className="stack-sm" aria-labelledby="others-h">
@@ -146,7 +161,7 @@ export default function ChooseClientsClient({ people, pending, from }: { people:
           </section>
         ) : (
           <button className="btn btn-white" onClick={() => setAdding(true)}>
-            <Icon name="plus" /> Add someone who isn't listed
+            <Icon name="plus" /> {empty ? "Add a client" : "Add someone who isn't listed"}
           </button>
         )}
       </div>
@@ -154,7 +169,11 @@ export default function ChooseClientsClient({ people, pending, from }: { people:
       <div className="footer-bar">
         <div>
           <button className="btn btn-primary btn-big" disabled={busy} onClick={save}>
-            {settingsMode ? `Save ${count} ${count === 1 ? "client" : "clients"}` : `Continue with ${count} ${count === 1 ? "client" : "clients"}`}
+            {settingsMode
+              ? `Save ${count} ${count === 1 ? "client" : "clients"}`
+              : count === 0
+                ? "Skip for now"
+                : `Continue with ${count} ${count === 1 ? "client" : "clients"}`}
           </button>
         </div>
       </div>
