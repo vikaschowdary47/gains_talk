@@ -13,6 +13,7 @@ export async function POST(req: Request) {
   const name = String(form.get("name") ?? "");
   const email = String(form.get("email") ?? "");
   const password = String(form.get("password") ?? "");
+  const visit = String(form.get("v") ?? "");
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
   const back = (error: string) => {
     const url = new URL("/signup", req.url);
@@ -24,7 +25,7 @@ export async function POST(req: Request) {
 
   // Same slow-down as sign-in, so nobody can create accounts by the hundred.
   if (await tooManyLoginAttempts(`signup:${ip}`, ip)) return back("Too many tries. Wait 15 minutes, then try again.");
-  const r = await signUp(name, email, password);
+  const r = await signUp(name, email, password, visit);
   await recordLoginAttempt(`signup:${ip}`, ip, false);
   if (!r.id || !r.teamId) return back(r.error ?? "Something went wrong.");
 

@@ -51,3 +51,10 @@ export function countryOf(c: Contact): string | undefined {
 export function flag(code: string): string {
   return code.toUpperCase().replace(/./g, (ch) => String.fromCodePoint(127397 + ch.charCodeAt(0)));
 }
+
+/** The client's phone: saved by the coach, else their WhatsApp number. */
+export function phoneOf(c: Contact): { phone?: string; guessed: boolean } {
+  if (c.phone) return { phone: c.phone, guessed: false };
+  const wa = c.handles?.find((h) => h.channel === "whatsapp" && /^\+?\d{7,15}$/.test(h.value.replace(/[\s-]/g, "")));
+  return wa ? { phone: wa.value.startsWith("+") ? wa.value : `+${wa.value}`, guessed: true } : { guessed: false };
+}

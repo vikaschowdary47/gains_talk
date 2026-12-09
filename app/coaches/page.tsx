@@ -1,219 +1,308 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LogoMark } from "@/components/Logo";
+import { googleReady } from "@/lib/google";
+import LiveDemo from "./LiveDemo";
+import VisitTracker from "./VisitTracker";
 
 export const metadata: Metadata = {
-  title: "GainsTalk for coaches: never lose a client to a missed message",
-  description: "GainsTalk pulls your client DMs into one list, drafts replies in your voice and tells you who's gone quiet. Free for early coaches.",
+  title: "GainsTalk: keep track of your clients' progress from your DMs",
+  description:
+    "For online coaches on Instagram and WhatsApp. Every weight, workout and promise from your chats lands on each client's profile, and your reply is drafted. You tap send.",
 };
 
+/*
+ * Landing page for solo online coaches. The first thing on it is a live demo:
+ * type a client message, watch it become a client profile and a drafted reply.
+ */
 const css = `
-.lp{font-family:var(--text);color:#15172e;background:#f4f4f8;min-height:100vh}
+.lp{--ink:#16183A;--paper:#F3F4F9;--muted:#4D5170;--line:rgba(22,24,58,.12);--mark:#6FE3B4;
+  --grad:linear-gradient(110deg,#16c6b0 0%,#14a8e6 50%,#2f86ff 100%);font-family:var(--text);color:var(--ink);background:var(--paper);min-height:100vh}
 .lp a{color:inherit}
-.lp-wrap{max-width:1120px;margin:0 auto;padding:0 20px}
-.lp-hero{background:#15172e;color:#fff;border-radius:0 0 36px 36px;padding-bottom:80px}
-.lp-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0;flex-wrap:wrap}
-.lp-logo{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:21px;text-decoration:none}
-.lp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
-.lp-btn:focus-visible,.lp input:focus-visible,.lp select:focus-visible{outline:3px solid #7be0b8;outline-offset:2px}
-.lp-white{background:#fff;color:#15172e!important}
-.lp-mint{background:#7be0b8;color:#0b3a29!important;font-size:17px;min-height:52px}
-.lp-blue{background:linear-gradient(110deg,#16c6b0,#14a8e6 50%,#2f86ff);color:#16183a!important;width:100%;min-height:52px;font-size:17px}
-.lp-blue:hover{filter:brightness(.94)}
-.lp-grid2{display:flex;flex-wrap:wrap;gap:44px;align-items:center;padding-top:36px}
-.lp-col{flex:1 1 420px;min-width:0}
-.lp h1{font-family:var(--display);font-size:clamp(38px,6vw,58px);line-height:1.04;font-weight:800;letter-spacing:-1.5px;margin:18px 0}
-.lp h2{font-family:var(--display);font-size:clamp(28px,4vw,40px);line-height:1.1;font-weight:800;letter-spacing:-.8px;margin:0}
-.lp h3{font-family:var(--display);font-size:21px;font-weight:800;margin:0}
-.lp-lead{font-size:19px;line-height:1.55;color:#c9cbe3;max-width:520px;margin:0}
-.lp-pill{display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(123,224,184,.16);color:#a9e8c9;font-size:14px;font-weight:600}
-.lp-phone{max-width:420px;margin:0 auto;background:#f4f4f8;color:#15172e;border-radius:28px;padding:18px;display:flex;flex-direction:column;gap:12px}
-.lp-card{background:#fff;border-radius:22px;padding:24px;display:flex;flex-direction:column;gap:10px}
-.lp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px}
-.lp-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-.lp-chip{padding:9px 16px;border-radius:999px;font-weight:700;font-size:15px}
-.lp-muted{color:#4a4e6a;font-size:16px;line-height:1.55;margin:0}
-.lp-icon{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center}
-.lp-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px}
-.lp-num{width:42px;height:42px;flex:none;border-radius:999px;background:#15172e;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
-.lp-ea{background:#15172e;color:#fff;border-radius:36px 36px 0 0;padding:64px 0 32px;margin-top:24px}
-.lp-form{flex:1 1 360px;min-width:0;background:#fff;color:#15172e;border-radius:26px;padding:26px;display:flex;flex-direction:column;gap:14px}
-.lp-form label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
-.lp-form input,.lp-form select{min-height:48px;border:1.5px solid #c7c9db;border-radius:14px;padding:0 14px;font-size:16px;font-family:inherit;background:#fff;color:#15172e}
-.lp-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-.lp-ok{background:#dff6ec;color:#0e6b4c;border-radius:16px;padding:14px 16px;font-weight:600;line-height:1.5}
-.lp-err{background:#fff3d6;color:#5a3e00;border-radius:16px;padding:12px 14px;font-weight:600}
-.lp-foot{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;border-top:1px solid rgba(255,255,255,.14);padding-top:22px;margin-top:56px;color:#a3a6c6;font-size:14px}
+.lp h1,.lp h2,.lp h3{font-family:var(--display);margin:0;letter-spacing:-.02em}
+.lp-wrap{max-width:1120px;margin:0 auto;padding-left:20px;padding-right:20px}
+.lp-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 24px;border-radius:16px;font-weight:700;font-size:16px;text-decoration:none;border:0;cursor:pointer;font-family:inherit;white-space:nowrap}
+.lp-btn:focus-visible,.lp textarea:focus-visible,.lp button:focus-visible{outline:3px solid #2f86ff;outline-offset:3px}
+.lp-primary{background:var(--grad);color:var(--ink)!important;box-shadow:0 10px 24px rgba(20,168,230,.3)}
+.lp-primary:hover{filter:brightness(.95)}
+.lp-ghost{background:transparent;color:#fff!important;border:1px solid rgba(255,255,255,.28)}
+.lp-quiet{background:#fff;color:var(--ink)!important;border:1px solid var(--line)}
+
+/* Hero: dark, with the live demo */
+.lp-top{background:var(--ink);color:#fff;border-radius:0 0 40px 40px;padding-bottom:64px}
+.lp-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:18px;padding-bottom:18px}
+.lp-logo{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:21px;text-decoration:none;color:#fff}
+.lp-login{color:#fff!important;font-weight:700;text-decoration:none;padding:12px}
+.lp-hero{padding-top:36px}
+.lp-hero h1{font-size:clamp(36px,5.6vw,68px);line-height:1.02;font-weight:800;max-width:16ch}
+.lp-lead{font-size:clamp(17px,1.6vw,20px);line-height:1.6;color:#C9CBE3;margin:20px 0 0;max-width:36em}
+.lp-ctas{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.lp-free{font-size:14px;color:#A7AACB}
+
+/* Live demo */
+.ld{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:28px;margin:44px 0 32px;align-items:start}
+.ld-input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:28px;padding:22px}
+.ld-label{display:block;font-weight:700;font-size:15px;color:#fff;margin-bottom:10px}
+.ld-text{width:100%;box-sizing:border-box;min-height:120px;resize:vertical;border-radius:18px;border:0;padding:14px 16px;font:inherit;font-size:17px;line-height:1.5;color:var(--ink);background:#fff}
+.ld-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ld-chip{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.ld-chip[aria-pressed="true"]{background:#fff;color:var(--ink)}
+.ld-note{margin:12px 0 0;font-size:13px;color:#A7AACB}
+.ld-out{display:flex;flex-direction:column;gap:14px}
+.ld-bubble{align-self:flex-start;max-width:92%;background:#fff;color:var(--ink);border-radius:22px 22px 22px 6px;padding:12px 16px}
+.ld-from{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.ld-bubble p{margin:0;font-size:16px;line-height:1.5;min-height:24px}
+.ld-bubble mark{background:linear-gradient(transparent 55%,var(--mark) 55%);color:inherit}
+.ld-card{background:#fff;color:var(--ink);border-radius:26px;padding:18px;box-shadow:0 24px 50px rgba(0,0,0,.28)}
+.ld-head{display:flex;gap:12px;align-items:center}
+.ld-head b{display:block;font-family:var(--display);font-size:19px}
+.ld-head span{font-size:13px;color:var(--muted)}
+.ld-av{width:42px;height:42px;border-radius:50%;background:#FFE1CC;color:#7A3B12;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+.ld-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:14px 0 0}
+.ld-row{background:#F1F3F8;border-radius:14px;padding:10px 12px;animation:ld-pop .3s ease}
+.ld-row dt{font-size:12px;color:var(--muted)}
+.ld-row dd{margin:2px 0 0;font-family:var(--display);font-weight:800;font-size:19px}
+.ld-row dd.ld-rnote{font-family:var(--text);font-weight:600;font-size:12px;color:#0E7A57}
+.ld-empty{margin:14px 0 0;font-size:14px;color:var(--muted)}
+.ld-draft{margin-top:12px;border:1.5px dashed #9DD8F2;border-radius:16px;padding:12px 14px}
+.ld-draft span{font-size:12px;font-weight:700;color:#0B78BE}
+.ld-draft p{margin:4px 0 10px;font-size:15px;line-height:1.5}
+.ld-actions{display:flex;gap:8px;justify-content:flex-end}
+.ld-actions i{font-style:normal;font-weight:700;font-size:14px;padding:8px 14px;border-radius:12px;background:#F1F3F8}
+.ld-actions .ld-send{background:var(--grad)}
+@keyframes ld-pop{from{opacity:0;transform:translateY(4px)}}
+@media (prefers-reduced-motion:reduce){.ld-row{animation:none}}
+
+/* Comparison */
+.lp-sec{padding-top:72px}
+.lp-sec h2,.lp-close h2{font-size:clamp(28px,3.6vw,44px);line-height:1.08;font-weight:800}
+.lp-sec > p{font-size:18px;line-height:1.6;color:var(--muted);margin:12px 0 0;max-width:40em}
+.lp-scroll{overflow-x:auto;margin-top:28px;border-radius:24px;background:#fff;border:1px solid var(--line)}
+.lp-cmp{border-collapse:collapse;width:100%;min-width:760px;font-size:15px}
+.lp-cmp th,.lp-cmp td{padding:14px 16px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+.lp-cmp tr:last-child td,.lp-cmp tr:last-child th{border-bottom:0}
+.lp-cmp thead th{font-family:var(--display);font-size:15px;font-weight:800;background:#F7F8FB}
+.lp-cmp thead th.lp-us{background:var(--ink);color:#fff}
+.lp-cmp tbody th{font-weight:600;width:26%;position:sticky;left:0;background:#fff}
+.lp-cmp td.lp-us{background:#F1FAFE;font-weight:700}
+.lp-y,.lp-n,.lp-p{display:inline-flex;align-items:flex-start;gap:6px;line-height:1.4}
+.lp-y::before{content:"";flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;background:#16c6b0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316183A' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4L18 8'/%3E%3C/svg%3E") center/12px no-repeat}
+.lp-n{color:#7C809C}
+.lp-n::before{content:"";flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;background:#ECEDF3 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237C809C' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M7 12h10'/%3E%3C/svg%3E") center/12px no-repeat}
+.lp-p{color:#5B4A00}
+.lp-p::before{content:"";flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;background:#FFE7A3}
+.lp-cmpnote{font-size:14px;color:var(--muted);margin:12px 0 0;line-height:1.5}
+
+/* FAQ */
+.lp-ask{margin:24px 0 0;font-size:17px;line-height:1.6;color:var(--muted)}
+.lp-ask a{color:#0B78BE;font-weight:700}
+.lp-faq{margin-top:24px;border-top:1px solid var(--line)}
+.lp-faq details{border-bottom:1px solid var(--line)}
+.lp-faq summary{list-style:none;cursor:pointer;padding:20px 40px 20px 0;font-family:var(--display);font-weight:700;font-size:clamp(18px,1.8vw,21px);position:relative}
+.lp-faq summary::-webkit-details-marker{display:none}
+.lp-faq summary::after{content:"+";position:absolute;right:4px;top:16px;font-size:28px;font-weight:400;color:#0B78BE}
+.lp-faq details[open] summary::after{content:"−"}
+.lp-faq summary:focus-visible{outline:3px solid #2f86ff;outline-offset:2px}
+.lp-faq .lp-a{padding:0 0 22px;font-size:17px;line-height:1.65;color:var(--muted);max-width:44em}
+.lp-faq .lp-a p{margin:0 0 10px}
+
+/* Close */
+.lp-close{background:#fff;border-radius:36px;padding:48px clamp(20px,5vw,56px);margin-bottom:28px;margin-top:72px}
+.lp-close p{font-size:18px;line-height:1.6;color:var(--muted);margin:14px 0 24px;max-width:38em}
+.lp-trust{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:32px;padding-top:24px;border-top:1px solid var(--line)}
+.lp-trust div{font-size:15px;line-height:1.5;color:var(--muted)}
+.lp-trust b{display:block;color:var(--ink);font-size:16px;margin-bottom:2px}
+.lp-foot{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;padding-top:12px;padding-bottom:40px;color:var(--muted);font-size:14px}
+.lp-foot nav{display:flex;gap:18px}
+
+@media (max-width:860px){
+  .ld{grid-template-columns:1fr}
+  .lp-trust{grid-template-columns:1fr}
+}
 `;
 
-const Check = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7be0b8" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
-);
+type Cell = { v: "y" | "n" | "p"; t: string };
+const y = (t: string): Cell => ({ v: "y", t });
+const n = (t = "No"): Cell => ({ v: "n", t });
+const p = (t: string): Cell => ({ v: "p", t });
 
-export default async function Coaches({ searchParams }: { searchParams: Promise<{ sent?: string }> }) {
-  const { sent } = await searchParams;
+/** GainsTalk, Instagram and WhatsApp auto-replies, Google Forms, Trainerize. Checked December 2026. */
+const COMPARE: { row: string; cells: [Cell, Cell, Cell, Cell] }[] = [
+  { row: "Clients keep using the apps they already have", cells: [y("Instagram, WhatsApp, texts, email"), y("Yes"), y("A link they open"), n("They install the Trainerize app")] },
+  { row: "Picks up weight, sleep and steps from their messages", cells: [y("Yes, from every chat"), n(), n("Only what they type in the form"), n("They log it in the app")] },
+  { row: "A profile per client with history and charts", cells: [y("Yes"), n(), p("A row in a spreadsheet"), y("Yes")] },
+  { row: "Remembers what you promised each client", cells: [y("Yes, with reminders"), n(), n(), n()] },
+  { row: "Tells you who has gone quiet", cells: [y("Yes, with a message ready"), n(), n(), p("Scheduled nudges")] },
+  { row: "Replies written for this client", cells: [y("Drafted from their history, you tap send"), p("The same saved text for everyone"), n(), p("Scheduled auto-messages")] },
+  { row: "Weekly check-ins", cells: [y("A link, answers go onto their charts"), n(), p("Answers land in a sheet you read"), y("In the app")] },
+  { row: "Workout programs and meal plans", cells: [n("Not yet: keep your current tool"), n(), n(), y("Yes")] },
+  { row: "Price", cells: [y("Free in early access"), y("Free"), y("Free"), p("From $10/mo for 2 clients, $50/mo for 15")] },
+];
+
+const FAQS: { q: string; a: string[] }[] = [
+  {
+    q: "I already use Instagram and WhatsApp auto-replies. Why would I need this?",
+    a: [
+      "Auto-replies send the same saved text to everyone: a greeting, an away message, an answer to a common question. They don't know that Maya weighed in at 184, missed leg day, or that you promised her a meal plan.",
+      "GainsTalk reads each client's messages, keeps their profile up to date, and drafts a reply for that client. You check it and tap send. Keep your auto-replies for strangers asking your prices; use GainsTalk for the clients who pay you.",
+    ],
+  },
+  {
+    q: "Instagram and WhatsApp have their own AI now. Isn't that enough?",
+    a: [
+      "Meta's business AI answers common questions for your account: prices, hours, how to sign up. It's built for people who don't know you yet.",
+      "It doesn't keep a profile for each client you coach, chart their weigh-ins, remember what you promised them, or tell you who's gone quiet. That's what GainsTalk does, and the reply it drafts sounds like you, for that client.",
+    ],
+  },
+  {
+    q: "I use Trainerize. Should I switch?",
+    a: [
+      "No need. Trainerize is built for programs, workout logging and meal plans inside its app, and it's good at that.",
+      "But most clients still text you on Instagram or WhatsApp, and that's where weigh-ins, excuses and your promises get lost. GainsTalk covers those chats, so use both. If you mainly pay for Trainerize to message clients and run check-ins, GainsTalk can do that without asking clients to install another app.",
+    ],
+  },
+  {
+    q: "My clients fill in a Google Form every week. What's different?",
+    a: [
+      "A form gives you a spreadsheet you still have to read, compare week to week, and match with what clients told you in DMs. It won't tell you who didn't fill it in.",
+      "GainsTalk's check-in link puts the answers straight onto each client's profile and charts, next to their messages, and shows you who's missing this week. Clients still just tap a link.",
+    ],
+  },
+  {
+    q: "I do check-ins on Zoom calls. Where does this fit?",
+    a: ["Keep the calls. GainsTalk puts everything a client has told you since the last call on one page, so you start the call knowing where they are. Between calls, it catches what they text you, so nothing waits a week."],
+  },
+  {
+    q: "It looks like a lot to learn. How long does setup take?",
+    a: ["About five minutes: connect Instagram, then tick which chats are clients. After that, the Today screen shows only the clients who need you. You don't have to set anything else up."],
+  },
+  {
+    q: "I only have a few clients. Is it worth it?",
+    a: ["That's the best time to start. DMs and spreadsheets usually start breaking down at around 8 to 10 clients, and it's easier to have every client's history in one place before that happens than after."],
+  },
+  { q: "Does it reply to my clients by itself?", a: ["No. GainsTalk drafts the reply and you decide: send it, edit it, or record a voice note. Nothing goes out without your tap."] },
+  { q: "Do my clients have to download anything?", a: ["No. They keep messaging you where they already do. Check-ins and their own page open from a link in any browser."] },
+  {
+    q: "What if Instagram or WhatsApp change their rules?",
+    a: ["Your clients' profiles, history and check-ins live in your GainsTalk account, not in those apps. Every client also has their own page to message you and check in, and you keep their email and phone, so you can always reach them."],
+  },
+  {
+    q: "Is my clients' data private?",
+    a: ["Yes. Each account's data is kept separate and only you (and coaches you add) can see it. Client messages are never used to train AI models, and you can delete your data at any time."],
+  },
+  { q: "What does it cost?", a: ["It's free while GainsTalk is in early access. If paid plans come later, you'll hear well before anything changes, and you can export your data or leave at any time."] },
+];
+
+const Mark = ({ c }: { c: Cell }) => <span className={`lp-${c.v}`}>{c.t}</span>;
+
+export default function CoachesPage() {
+  const google = googleReady();
+  const start = google ? "/api/auth/google" : "/signup";
+  const startLabel = google ? "Start free with Google" : "Start free";
+  // Where coaches can reach you directly. Set CONTACT_EMAIL in Vercel; the line stays hidden until then.
+  const contact = process.env.CONTACT_EMAIL?.trim();
+
   return (
     <div className="lp">
-      <style>{css}</style>
-      <header className="lp-hero">
-        <div className="lp-wrap">
-          <nav className="lp-nav" aria-label="Main">
-            <Link href="/coaches" className="lp-logo">
-              <LogoMark size={38} variant="dark" />
-              GainsTalk
-            </Link>
-            <a href="#early-access" className="lp-btn lp-white">Get early access</a>
-          </nav>
+      <style dangerouslySetInnerHTML={{ __html: css }} />
+      <VisitTracker />
 
-          <div className="lp-grid2">
-            <div className="lp-col">
-              <span className="lp-pill">Free for early coaches</span>
-              <h1>Never lose a client to a missed message.</h1>
-              <p className="lp-lead">GainsTalk pulls your client DMs into one list, drafts replies in your voice, and tells you who&apos;s gone quiet. Nothing sends until you approve it.</p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginTop: 26 }}>
-                <a href="#early-access" className="lp-btn lp-mint">Try it free for a month</a>
-                <a href="#how" className="lp-btn" style={{ color: "#fff" }}>See how it works</a>
-              </div>
-              <p style={{ margin: "14px 0 0", fontSize: 14, color: "#a3a6c6" }}>No card. Keep using Instagram and your coaching app.</p>
-            </div>
+      <div className="lp-top">
+        <header className="lp-wrap lp-nav">
+          <Link href="/coaches" className="lp-logo">
+            <LogoMark size={34} variant="dark" />
+            GainsTalk
+          </Link>
+          <Link href="/login" className="lp-login" data-track="login">Log in</Link>
+        </header>
 
-            <div className="lp-col">
-              <div className="lp-phone" role="img" aria-label="Preview: a client's message with a reply drafted in the coach's voice, and an alert that another client has gone quiet">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                  <span style={{ fontFamily: "var(--display)", fontWeight: 800, fontSize: 20 }}>Replies ready</span>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: "#3049f0" }}>3 waiting</span>
-                </div>
-                <div style={{ background: "#fff", borderRadius: 20, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                    <span style={{ width: 36, height: 36, borderRadius: 12, background: "#f8c9b4", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 13 }}>MJ</span>
-                    <span style={{ display: "flex", flexDirection: "column" }}><span style={{ fontWeight: 700, fontSize: 15 }}>Maya</span><span style={{ fontSize: 12, fontWeight: 600, color: "#a3245f" }}>Instagram</span></span>
-                  </div>
-                  <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>Weighed in at 182 today! Can I swap leg day to Friday?</p>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#5b5f7a" }}>Draft in your voice</span>
-                  <div style={{ border: "2px solid #3049f0", borderRadius: 14, padding: "10px 12px", fontSize: 14, lineHeight: 1.45 }}>Down 3 lb in two weeks, nice work Maya! Friday&apos;s fine, just keep Wednesday as a rest day.</div>
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <span style={{ flex: 1, textAlign: "center", padding: 10, borderRadius: 999, background: "linear-gradient(110deg,#16c6b0,#14a8e6 50%,#2f86ff)", color: "#16183a", fontWeight: 700, fontSize: 14 }}>Send</span>
-                    <span style={{ flex: 1, textAlign: "center", padding: 10, borderRadius: 999, background: "#e7e8f1", fontWeight: 700, fontSize: 14 }}>Edit</span>
-                  </div>
-                </div>
-                <div style={{ background: "#fff3d6", borderRadius: 16, padding: "12px 14px", fontSize: 14, fontWeight: 600, color: "#5a3e00" }}>Jordan hasn&apos;t messaged in 9 days</div>
-              </div>
-            </div>
+        <section className="lp-wrap lp-hero" aria-labelledby="hero-h" data-section="hero">
+          <h1 id="hero-h">Your clients text you their progress. GainsTalk keeps track of it.</h1>
+          <p className="lp-lead">
+            For online coaches on Instagram and WhatsApp. Every weight, workout and promise from your chats lands on the
+            right client&apos;s profile, and your reply is drafted. Try it:
+          </p>
+          <div data-section="demo"><LiveDemo /></div>
+          <div className="lp-ctas">
+            <a href={start} className="lp-btn lp-primary" data-track={google ? "google" : "start_free"} data-visit="">{startLabel}</a>
+            {google && <a href="/signup" className="lp-btn lp-ghost" data-track="email_signup" data-visit="">Use email instead</a>}
+            <span className="lp-free">Free while we&apos;re in early access.</span>
           </div>
-        </div>
-      </header>
+        </section>
+      </div>
 
       <main>
-        <section className="lp-wrap" style={{ padding: "52px 20px 16px", display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }} aria-labelledby="works">
-          <h2 id="works" style={{ fontSize: 15, fontFamily: "var(--text)", fontWeight: 700, letterSpacing: 0, color: "#4a4e6a" }}>Works with what your clients already use</h2>
-          <div className="lp-chips">
-            <span className="lp-chip" style={{ background: "#fce4ef", color: "#8a1c4e" }}>Instagram</span>
-            <span className="lp-chip" style={{ background: "#ddf4e8", color: "#15603c" }}>WhatsApp, coming soon</span>
-            <span className="lp-chip" style={{ background: "#e4e6fb", color: "#2a35a8" }}>Email</span>
-            <span className="lp-chip" style={{ background: "#e6ebf2", color: "#2e3b52" }}>Texts, by screenshot</span>
+        <section className="lp-wrap lp-sec" aria-labelledby="cmp-h" data-section="compare">
+          <h2 id="cmp-h">How it compares</h2>
+          <p>What coaches use today, side by side. GainsTalk doesn&apos;t replace your workout app. It covers the conversations around it.</p>
+          <div className="lp-scroll" role="region" aria-label="Comparison table, scrolls sideways on small screens" tabIndex={0}>
+            <table className="lp-cmp">
+              <thead>
+                <tr>
+                  <th scope="col"><span className="sr-only">Feature</span></th>
+                  <th scope="col" className="lp-us">GainsTalk</th>
+                  <th scope="col">Instagram &amp; WhatsApp auto-replies</th>
+                  <th scope="col">Google Forms</th>
+                  <th scope="col">Trainerize</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARE.map((r) => (
+                  <tr key={r.row}>
+                    <th scope="row">{r.row}</th>
+                    {r.cells.map((c, i) => (
+                      <td key={i} className={i === 0 ? "lp-us" : undefined}><Mark c={c} /></td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
+          <p className="lp-cmpnote">Trainerize prices from trainerize.com, December 2026. Features change, so check each product before you decide.</p>
         </section>
 
-        <section className="lp-wrap" style={{ padding: "52px 20px", display: "flex", flexDirection: "column", gap: 28 }} aria-labelledby="why">
-          <h2 id="why" style={{ maxWidth: 640 }}>Built for keeping clients, not just answering them.</h2>
-          <div className="lp-cards">
-            <article className="lp-card">
-              <span className="lp-icon" style={{ background: "#fff3d6" }}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7a5300" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg></span>
-              <h3>Know who&apos;s slipping</h3>
-              <p className="lp-muted">A short brief for every client: who&apos;s gone quiet, whose progress has stalled, and which promises you haven&apos;t kept yet, with a check-in ready to send.</p>
-            </article>
-            <article className="lp-card">
-              <span className="lp-icon" style={{ background: "#ddf4e8" }}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15603c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></svg></span>
-              <h3>Progress, logged from chat</h3>
-              <p className="lp-muted">When a client mentions their weight, steps or a new lift, it lands on their profile as a trend. No extra forms for them to fill in.</p>
-              <div style={{ background: "#f4f4f8", borderRadius: 16, padding: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                <span style={{ display: "flex", flexDirection: "column" }}><span style={{ fontSize: 13, fontWeight: 600, color: "#5b5f7a" }}>Weight</span><span style={{ fontFamily: "var(--display)", fontSize: 22, fontWeight: 800 }}>182 lb</span></span>
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#15603c" }}>Down 3 lb in 2 weeks</span>
-              </div>
-            </article>
-            <article className="lp-card">
-              <span className="lp-icon" style={{ background: "#e4e6fb" }}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2a35a8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg></span>
-              <h3>Replies in your voice</h3>
-              <p className="lp-muted">Every message gets three drafts, from warm to firm, written the way you talk. Pick one, tweak it, send. Nothing goes out on its own.</p>
-            </article>
-          </div>
-        </section>
-
-        <section className="lp-wrap" style={{ padding: "0 20px 52px" }} aria-labelledby="privacy">
-          <div style={{ background: "#7be0b8", borderRadius: 26, padding: 32, display: "flex", flexWrap: "wrap", gap: 22, alignItems: "center" }}>
-            <span style={{ width: 62, height: 62, flex: "none", borderRadius: 20, background: "#15172e", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-            </span>
-            <div style={{ flex: "1 1 400px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-              <h2 id="privacy" style={{ fontSize: 28, color: "#0b3a29" }}>Only your clients are read</h2>
-              <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55, color: "#0e4a33" }}>Friends, family and strangers are dropped the moment their message arrives and never saved. You choose who counts as a client.</p>
-            </div>
-          </div>
-        </section>
-
-        <section id="how" className="lp-wrap" style={{ padding: "16px 20px 56px", display: "flex", flexDirection: "column", gap: 26 }} aria-labelledby="how-h">
-          <h2 id="how-h">Set up in five minutes</h2>
-          <ol className="lp-steps">
-            {[
-              ["Connect Instagram", "Sign in with your business account. Your DMs keep working as normal."],
-              ["Pick your clients", "Choose from the people you already chat with. Their recent messages come in, and their profiles fill themselves in."],
-              ["Approve and send", "Open Today, choose a draft, send. Your reply shows up in their Instagram."],
-            ].map(([t, d], i) => (
-              <li key={t} style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
-                <span className="lp-num">{i + 1}</span>
-                <span style={{ display: "flex", flexDirection: "column", gap: 4 }}><span style={{ fontFamily: "var(--display)", fontSize: 19, fontWeight: 800 }}>{t}</span><span className="lp-muted">{d}</span></span>
-              </li>
+        <section className="lp-wrap lp-sec" aria-labelledby="faq-h" data-section="faq">
+          <h2 id="faq-h">Questions coaches ask</h2>
+          <div className="lp-faq">
+            {FAQS.map((f) => (
+              <details key={f.q}>
+                <summary>{f.q}</summary>
+                <div className="lp-a">{f.a.map((para) => <p key={para}>{para}</p>)}</div>
+              </details>
             ))}
-          </ol>
+          </div>
+          {contact && (
+            <p className="lp-ask">
+              Still have a question? <a href={`mailto:${contact}?subject=Question%20about%20GainsTalk`} data-track="contact">Email me at {contact}</a>. I read every message.
+            </p>
+          )}
         </section>
 
-        <section id="early-access" className="lp-ea" aria-labelledby="ea-h">
-          <div className="lp-wrap" style={{ display: "flex", flexWrap: "wrap", gap: 44, alignItems: "flex-start" }}>
-            <div style={{ flex: "1 1 380px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-              <h2 id="ea-h" style={{ fontSize: "clamp(32px,4.5vw,44px)" }}>Free for a month. Shaped by you.</h2>
-              <p style={{ margin: 0, fontSize: 18, lineHeight: 1.6, color: "#c9cbe3" }}>I&apos;m Vikas, and I&apos;m building GainsTalk with a small group of online coaches. You get full access free for a month. In return, I&apos;d love a 15-minute chat each week about what&apos;s working and what isn&apos;t.</p>
-              <ul style={{ margin: "6px 0 0", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 10, fontSize: 16, color: "#e3e4f2" }}>
-                <li style={{ display: "flex", gap: 10, alignItems: "center" }}><Check />I set it up with you</li>
-                <li style={{ display: "flex", gap: 10, alignItems: "center" }}><Check />No card, cancel any time</li>
-              </ul>
+        <section className="lp-wrap" aria-labelledby="close-h" data-section="close">
+          <div className="lp-close">
+            <h2 id="close-h">New, and free while it&apos;s early</h2>
+            <p>GainsTalk is being built with a small group of online coaches. Join now and it&apos;s free, and what you ask for shapes what gets built next.</p>
+            <div className="lp-ctas">
+              <a href={start} className="lp-btn lp-primary" data-track={google ? "google" : "start_free"} data-visit="">{startLabel}</a>
+              <Link href="/login" className="lp-btn lp-quiet" data-track="login">Log in</Link>
             </div>
-
-            {sent === "1" ? (
-              <div className="lp-form" role="status">
-                <h3>You&apos;re on the list</h3>
-                <p className="lp-ok" style={{ margin: 0 }}>Thanks! I&apos;ll message you on Instagram within a day to set things up.</p>
-              </div>
-            ) : (
-              <form className="lp-form" method="post" action="/api/leads" aria-label="Early access">
-                {sent === "missing" && <p className="lp-err" style={{ margin: 0 }} role="alert">Add your name and Instagram handle so I can reach you.</p>}
-                {sent === "error" && <p className="lp-err" style={{ margin: 0 }} role="alert">That didn&apos;t go through. Try again.</p>}
-                <label>Your name<input type="text" name="name" autoComplete="name" required maxLength={80} /></label>
-                <label>Instagram handle<input type="text" name="instagram" placeholder="@yourhandle" required maxLength={60} autoCapitalize="none" /></label>
-                <label>How many clients do you coach?
-                  <select name="clients" defaultValue="1–10">
-                    <option>1–10</option><option>11–30</option><option>31–60</option><option>60+</option>
-                  </select>
-                </label>
-                <label>Where do clients message you most?
-                  <select name="channel" defaultValue="Instagram">
-                    <option>Instagram</option><option>WhatsApp</option><option>Texts</option><option>My coaching app</option>
-                  </select>
-                </label>
-                <div className="lp-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabIndex={-1} autoComplete="off" /></label></div>
-                <button type="submit" className="lp-btn lp-blue">Get my free month</button>
-                <p style={{ margin: 0, fontSize: 13, color: "#5b5f7a", textAlign: "center" }}>I&apos;ll message you on Instagram within a day.</p>
-              </form>
-            )}
+            <div className="lp-trust">
+              <div><b>Nothing sends without you</b>Every reply waits for your tap.</div>
+              <div><b>Never used to train AI</b>Your clients&apos; messages stay private to your account.</div>
+              <div><b>Clients can always reach you</b>Each one has their own page, whatever an app changes.</div>
+            </div>
           </div>
-
-          <footer className="lp-wrap">
-            <div className="lp-foot">
-              <span>GainsTalk</span>
-              <span style={{ display: "flex", gap: 20 }}><Link href="/privacy" style={{ color: "#c9cbe3" }}>Privacy</Link><Link href="/terms" style={{ color: "#c9cbe3" }}>Terms</Link></span>
-            </div>
-          </footer>
         </section>
       </main>
+
+      <footer className="lp-wrap lp-foot" data-section="end">
+        <span>GainsTalk</span>
+        <nav aria-label="Legal">
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+          <Link href="/data-deletion">Data deletion</Link>
+        </nav>
+      </footer>
     </div>
   );
 }

@@ -13,6 +13,10 @@ interface Props {
   country?: string;
   countryGuessed: boolean;
   countries: [string, string][];
+  /** Ways to reach them outside any one app. */
+  email?: string;
+  phone?: string;
+  phoneGuessed?: boolean;
 }
 
 /** Who handles this client, and where they are. Saves on change. */
@@ -47,6 +51,23 @@ export default function ClientSetup(p: Props) {
           </select>
           {p.countryGuessed && <span className="small muted">Guessed from their phone number. Change it if it&apos;s wrong.</span>}
         </div>
+      )}
+      {p.canEditCountry && (
+        <>
+          <div className="field">
+            <label htmlFor="cemail">Email</label>
+            <input id="cemail" type="email" className="input" defaultValue={p.email ?? ""} placeholder="Not added yet" autoComplete="off"
+              onBlur={(e) => e.target.value.trim() !== (p.email ?? "") && save("contact", { email: e.target.value })} />
+          </div>
+          <div className="field">
+            <label htmlFor="cphone">Phone</label>
+            <input id="cphone" type="tel" className="input" defaultValue={p.phone ?? ""} placeholder="Not added yet" autoComplete="off"
+              onBlur={(e) => e.target.value.trim() !== (p.phone ?? "") && save("contact", { phone: e.target.value })} />
+            <span className="small muted">
+              {p.phoneGuessed ? "From their WhatsApp. " : ""}Keep these so you can always reach them, even if an app changes its rules.
+            </span>
+          </div>
+        </>
       )}
       {error && <p className="small" role="alert" style={{ margin: 0, color: "var(--coral-ink)", fontWeight: 600 }}>{error}</p>}
     </div>

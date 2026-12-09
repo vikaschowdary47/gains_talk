@@ -183,6 +183,8 @@ export interface NewPerson {
   /** scrypt hash, or null for someone who only signs in with Google. */
   passwordHash: string | null;
   googleSub?: string;
+  /** The landing page visit they signed up from, for counting sign-ups per source. */
+  visitId?: string;
 }
 
 export interface Created {
@@ -205,9 +207,9 @@ async function insertPerson(tx: Tx, p: NewPerson, teamId: string | null): Promis
   const team = teamId ?? id;
   if (!teamId) await tx`insert into teams (id, name) values (${team}, ${name})`;
   await tx`
-    insert into coaches (id, role, name, email, password_hash, google_sub, team_id, team_role, email_verified_at)
+    insert into coaches (id, role, name, email, password_hash, google_sub, team_id, team_role, email_verified_at, signup_visit_id)
     values (${id}, 'coach', ${name}, ${email}, ${p.passwordHash}, ${p.googleSub ?? null}, ${team}, ${teamId ? "coach" : "admin"},
-            ${p.googleSub ? new Date() : null})`;
+            ${p.googleSub ? new Date() : null}, ${p.visitId && /^[a-z0-9-]{16,40}$/i.test(p.visitId) ? p.visitId : null})`;
   return { id, teamId: team };
 }
 
@@ -238,12 +240,12 @@ export async function redeemInvite(code: string, name: string, email: string, pa
 }
 
 /** Anyone can create their own account (and team) with email and password. */
-export async function signUp(name: string, email: string, password: string): Promise<Created> {
+export async function signUp(name: string, email: string, password: string, visitId?: string): Promise<Created> {
   if (!EMAIL.test(normEmail(email)) || email.length > 200) return { error: "Enter a valid email address." };
   const bad = checkPassword(password);
   if (bad) return { error: bad };
   const passwordHash = await hashPassword(password);
-  return db().begin((tx) => insertPerson(tx, { name, email, passwordHash }, null));
+  return db().begin((tx) => insertPerson(tx, { name, email, passwordHash, visitId }, null));
 }
 
 export interface GoogleProfile {
@@ -257,7 +259,7 @@ export interface GoogleProfile {
  * has confirmed they own it), linking the two. Someone new gets an account: on the
  * invite's team when they came from an invite link, otherwise their own.
  */
-export async function googleSignIn(g: GoogleProfile, inviteCode?: string): Promise<Created & { isNew?: boolean }> {
+export async function googleSignIn(g: GoogleProfile, inviteCode?: string, visitId?: string): Promise<Created & { isNew?: boolean }> {
   const email = normEmail(g.email);
   return db().begin(async (tx) => {
     const [known] = await tx<{ id: string; team_id: string }[]>`
@@ -276,7 +278,7 @@ export async function googleSignIn(g: GoogleProfile, inviteCode?: string): Promi
       if ("error" in invite) return invite;
       teamId = invite.teamId;
     }
-    const r = await insertPerson(tx, { name: g.name, email, passwordHash: null, googleSub: g.sub }, teamId);
+    const r = await insertPerson(tx, { name: g.name, email, passwordHash: null, googleSub: g.sub, visitId }, teamId);
     if (r.id && inviteCode) await tx`update coach_invites set used_by = ${r.id}, used_at = now() where code = ${inviteCode}`;
     return { ...r, isNew: true };
   });

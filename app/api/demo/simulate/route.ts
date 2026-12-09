@@ -3,11 +3,11 @@ import { updateDB } from "@/lib/store";
 import { ingest } from "@/lib/ingest";
 import { isChannel } from "@/lib/channels";
 import { isSampleContact } from "@/lib/seed";
-import type { Channel } from "@/lib/types";
+import type { AppChannel, Channel } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const SAMPLES: Record<Exclude<Channel, "checkin">, string[]> = {
+const SAMPLES: Record<AppChannel, string[]> = {
   whatsapp: ["Quick one: can I swap Thursday's run for the bike? Knee feels a bit tight.", "Done with today's workout!! Legs are jelly 😅 same plan tomorrow?"],
   instagram: ["Saw your reel on protein timing 👀 does that apply if I train fasted at 6am?", "Hit a new PR on deadlift today!! 102kg"],
   messenger: ["Hey! December payment went through. Are we still doing the check-in call Sunday?", "Can we move Friday's session to Saturday morning?"],
@@ -26,7 +26,7 @@ const STRANGERS = ["Jamie Brooks", "Taylor Kim", "Morgan Diaz", "Riley Chen", "C
 export async function POST(req: Request) {
   if (!(await isTeamAdmin())) return Response.json({ error: "Only the team admin can do this." }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as { channel?: string; newPerson?: boolean };
-  const channel: Exclude<Channel, "checkin"> = isChannel(body.channel) && body.channel !== "checkin" ? body.channel : "whatsapp";
+  const channel: AppChannel = isChannel(body.channel) && body.channel !== "checkin" && body.channel !== "portal" ? body.channel : "whatsapp";
   const text = SAMPLES[channel][Math.floor(Math.random() * SAMPLES[channel].length)];
 
   const out = await updateDB((db) => {

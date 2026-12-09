@@ -70,7 +70,35 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
  * through Meta's APIs when they're configured. Everything else returns a link:
  * the app copies the reply and opens the chat, and the coach taps send.
  */
+/** The client's own GainsTalk page (check-ins and messages), if they have one. */
+export function clientPageUrl(contact: Contact): string | undefined {
+  if (!contact.checkinToken) return undefined;
+  const base = (process.env.APP_URL || "https://www.gainstalk.com").replace(/\/$/, "");
+  return `${base}/checkin/${contact.checkinToken}`;
+}
+
+/**
+ * GainsTalk's own channel: the reply is shown on the client's page, and emailed
+ * to them when we have their email. Works whatever Meta allows.
+ */
+async function sendToClientPage(contact: Contact, text: string, db?: DB): Promise<SendResult> {
+  const url = clientPageUrl(contact);
+  if (contact.email && url) {
+    const { sendEmail } = await import("./email");
+    const coach = db?.settings.coachName || "Your coach";
+    await sendEmail({
+      to: contact.email,
+      subject: `${coach} replied`,
+      text: `${coach} replied:\n\n${text}`,
+      button: { label: "Reply", url },
+    }).catch(() => false);
+  }
+  return { via: "api" };
+}
+
 export async function sendReply(contact: Contact, channel: Channel, text: string, db?: DB): Promise<SendResult> {
+  if (channel === "portal") return sendToClientPage(contact, text, db);
+
   const handles = contact.handles.filter((h) => h.channel === channel).map((h) => h.value);
   // Numeric platform ids are for the API; usernames make better "open chat" links.
   const apiId = handles.find(isNumericId);

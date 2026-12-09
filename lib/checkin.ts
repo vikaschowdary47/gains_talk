@@ -76,5 +76,5 @@ export function saveCheckin(db: DB, client: Contact, a: CheckinAnswers, photos: 
 
 /** What the coach sends with the link. */
 export function checkinInvite(client: Contact, url: string): string {
-  return `Hey ${firstName(client.name)}! Time for your weekly check-in. It takes about 2 minutes, no app needed: ${url}`;
+  return `Hey ${firstName(client.name)}! Here's your own page for weekly check-ins (about 2 minutes) and to message me anytime. No app needed, save it: ${url}`;
 }

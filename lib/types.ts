@@ -7,7 +7,14 @@ export type Channel =
   | "email"
   | "texts"
   /** Answers from the client's GainsTalk check-in link. */
-  | "checkin";
+  | "checkin"
+  /** Messages on the client's own GainsTalk page: works with no Meta app at all. */
+  | "portal";
+
+/** GainsTalk's own channels, which don't depend on any outside app. */
+export type OwnChannel = "checkin" | "portal";
+/** Outside apps clients message from. */
+export type AppChannel = Exclude<Channel, OwnChannel>;
 
 export type Angle = "soft" | "mid" | "firm";
 
@@ -51,6 +58,9 @@ export interface Contact {
   checkinToken?: string;
   /** The team coach who handles this client. Empty means the team admin does. */
   coachId?: string;
+  /** Ways to reach the client that don't depend on any one app (kept even if a channel shuts). */
+  email?: string;
+  phone?: string;
   /** Two-letter country code ("US", "IN"), set by the coach. Otherwise guessed from a phone number. */
   country?: string;
 }

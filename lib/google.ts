@@ -28,11 +28,13 @@ export interface PendingSignIn {
   verifier: string;
   invite?: string;
   next: string;
+  /** Anonymous landing page visit, for counting sign-ups per source. */
+  visit?: string;
 }
 
 const b64url = (b: Buffer) => b.toString("base64url");
 
-export function startSignIn(req: Request, invite: string | undefined, next: string): { url: string; pending: PendingSignIn } {
+export function startSignIn(req: Request, invite: string | undefined, next: string, visit?: string): { url: string; pending: PendingSignIn } {
   const state = b64url(crypto.randomBytes(24));
   const verifier = b64url(crypto.randomBytes(48));
   const challenge = b64url(crypto.createHash("sha256").update(verifier).digest());
@@ -47,7 +49,7 @@ export function startSignIn(req: Request, invite: string | undefined, next: stri
     code_challenge_method: "S256",
     prompt: "select_account",
   }).toString();
-  return { url: url.toString(), pending: { state, verifier, invite, next } };
+  return { url: url.toString(), pending: { state, verifier, invite, next, visit } };
 }
 
 export function encodePending(p: PendingSignIn): string {

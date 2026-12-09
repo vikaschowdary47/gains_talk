@@ -18,14 +18,14 @@ export default function CheckinLink({ id, first, last }: { id: string; first: st
   return (
     <div className="card" style={{ gap: 10, borderRadius: 20 }}>
       <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-        <span style={{ fontSize: 16, fontWeight: 700 }}>Weekly check-in</span>
+        <span style={{ fontSize: 16, fontWeight: 700 }}>Their page</span>
         <span className="small muted">{last ? `Last one ${last}` : "None yet"}</span>
       </div>
       <span className="small muted">
-        {first} fills in weight, workouts, sleep and photos on a simple page. No app needed. Answers land on their charts.
+        {first} sends check-ins and messages you here. No app needed, and it keeps working whatever Instagram or WhatsApp change.
       </span>
       <button type="button" className="btn btn-white" onClick={copy} disabled={state === "busy"}>
-        <Icon name="copy" size={16} stroke={2.2} /> {state === "copied" ? "Copied. Paste it in your chat" : state === "busy" ? "Getting link…" : "Copy check-in message"}
+        <Icon name="copy" size={16} stroke={2.2} /> {state === "copied" ? "Copied. Paste it in your chat" : state === "busy" ? "Getting link…" : "Copy link message"}
       </button>
       {link && <a href={link} target="_blank" rel="noreferrer" className="small" style={{ wordBreak: "break-all" }}>{link}</a>}
     </div>

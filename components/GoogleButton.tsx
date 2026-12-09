@@ -1,7 +1,8 @@
 /** "Continue with Google". A plain link: the server starts the sign-in. */
-export function GoogleButton({ invite, next, label = "Continue with Google" }: { invite?: string; next?: string; label?: string }) {
+export function GoogleButton({ invite, next, visit, label = "Continue with Google" }: { invite?: string; next?: string; visit?: string; label?: string }) {
   const q = new URLSearchParams();
   if (invite) q.set("invite", invite);
+  if (visit) q.set("v", visit);
   if (next && next !== "/") q.set("next", next);
   const href = `/api/auth/google${q.size ? `?${q}` : ""}`;
   return (

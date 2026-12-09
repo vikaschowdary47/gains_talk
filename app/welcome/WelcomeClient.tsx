@@ -3,12 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState, type CSSProperties } from "react";
 import { ALL_CHANNELS, CHANNELS } from "@/lib/channels";
-import type { Channel } from "@/lib/types";
+import type { AppChannel, Channel } from "@/lib/types";
 import { LogoMark } from "@/components/Logo";
 import { Icon } from "@/components/Icon";
 import { postJSON } from "@/components/ui";
 
-const SPOTS: Record<Exclude<Channel, "checkin">, CSSProperties> = {
+const SPOTS: Record<AppChannel, CSSProperties> = {
   whatsapp: { left: 4, top: 8 },
   instagram: { left: "38%", top: 0 },
   messenger: { right: 2, top: 18 },

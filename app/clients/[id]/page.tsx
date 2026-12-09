@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canEdit, readDB } from "@/lib/store";
 import { teamMembers } from "@/lib/accounts";
-import { COUNTRIES, countryOf, flag } from "@/lib/countries";
+import { COUNTRIES, countryOf, flag, phoneOf } from "@/lib/countries";
 import ClientSetup from "./ClientSetup";
 import { timeLabel, firstName } from "@/lib/util";
 import { CHANNELS } from "@/lib/channels";
@@ -175,7 +175,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
             )}
 
             {(isAdmin || editable) && (
-              <section className="pad" aria-label="Coach and country">
+              <section className="pad" aria-label="Coach and contact details">
                 <ClientSetup
                   id={c.id}
                   coaches={isAdmin && members.some((m) => m.teamRole === "coach") ? members.filter((m) => m.teamRole === "coach").map((m) => ({ id: m.id, name: m.name })) : undefined}
@@ -184,6 +184,9 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                   country={country}
                   countryGuessed={!!country && !c.country}
                   countries={Object.entries(COUNTRIES).sort((a, b) => a[1].localeCompare(b[1]))}
+                  email={c.email}
+                  phone={phoneOf(c).phone}
+                  phoneGuessed={phoneOf(c).guessed}
                 />
               </section>
             )}

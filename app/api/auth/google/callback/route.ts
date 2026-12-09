@@ -38,7 +38,7 @@ export async function GET(req: Request) {
     return fail(profile.error);
   }
 
-  const r = await googleSignIn(profile, pending.invite);
+  const r = await googleSignIn(profile, pending.invite, pending.visit);
   if (!r.id || !r.teamId) return fail(r.error ?? "Couldn't sign you in.");
   await recordLoginAttempt(profile.email, ip, true);
 

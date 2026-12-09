@@ -12,7 +12,13 @@ export async function GET(req: Request) {
     return NextResponse.redirect(back);
   }
   const invite = url.searchParams.get("invite") || undefined;
-  const { url: googleUrl, pending } = startSignIn(req, invite && /^[\w-]{6,64}$/.test(invite) ? invite : undefined, safeNext(url.searchParams.get("next")));
+  const visit = url.searchParams.get("v") ?? "";
+  const { url: googleUrl, pending } = startSignIn(
+    req,
+    invite && /^[\w-]{6,64}$/.test(invite) ? invite : undefined,
+    safeNext(url.searchParams.get("next")),
+    /^[a-z0-9-]{16,40}$/i.test(visit) ? visit : undefined,
+  );
   const res = NextResponse.redirect(googleUrl);
   res.cookies.set(GOOGLE_COOKIE, encodePending(pending), {
     httpOnly: true,

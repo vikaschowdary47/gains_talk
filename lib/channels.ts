@@ -1,4 +1,4 @@
-import type { Channel } from "./types";
+import type { AppChannel, Channel } from "./types";
 
 export interface ChannelMeta {
   label: string;
@@ -16,10 +16,11 @@ export const CHANNELS: Record<Channel, ChannelMeta> = {
   email: { label: "Email", tint: "#E3E8FF", ink: "#2638C9", icon: "mail" },
   texts: { label: "Texts", tint: "#FFF1C7", ink: "#5C4300", icon: "text" },
   checkin: { label: "Check-in", tint: "#E8F7EF", ink: "#15603C", icon: "note" },
+  portal: { label: "Coach page", tint: "#E3F4FB", ink: "#0B5E80", icon: "chat" },
 };
 
-/** Apps messages come from. Check-ins arrive through GainsTalk's own link, so they're not listed. */
-export const ALL_CHANNELS = (Object.keys(CHANNELS) as Channel[]).filter((c) => c !== "checkin");
+/** Apps messages come from. GainsTalk's own channels (check-ins, coach page) aren't listed. */
+export const ALL_CHANNELS = (Object.keys(CHANNELS) as Channel[]).filter((c) => c !== "checkin" && c !== "portal") as AppChannel[];
 
 export function isChannel(v: unknown): v is Channel {
   return typeof v === "string" && v in CHANNELS;

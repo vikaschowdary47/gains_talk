@@ -13,6 +13,8 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   const error = typeof sp.error === "string" ? sp.error.slice(0, 160) : "";
   const name = typeof sp.name === "string" ? sp.name : "";
   const email = typeof sp.email === "string" ? sp.email : "";
+  // The landing page visit this came from (anonymous), so sign-ups can be counted per source.
+  const visit = typeof sp.v === "string" && /^[a-z0-9-]{16,40}$/i.test(sp.v) ? sp.v : "";
 
   return (
     <main className="app plain narrow" style={{ minHeight: "100dvh", display: "grid", placeItems: "center" }}>
@@ -24,10 +26,11 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
         </div>
         {googleReady() && (
           <>
-            <GoogleButton label="Sign up with Google" />
+            <GoogleButton label="Sign up with Google" visit={visit} />
             <OrDivider />
           </>
         )}
+        <input type="hidden" name="v" value={visit} />
         <div className="field">
           <label htmlFor="name">Your name</label>
           <input id="name" name="name" className="input" autoComplete="name" defaultValue={name} required autoFocus />

@@ -70,6 +70,7 @@ export default async function TeamPage() {
               <h2 className="h2" style={{ fontSize: 18, margin: 0 }}>GainsTalk accounts</h2>
               <p className="small muted" style={{ margin: 0 }}>Only you see this. Each account is its own team with its own clients.</p>
             </div>
+            <Link href="/stats" className="btn btn-white" style={{ justifyContent: "space-between" }}>Website stats <Icon name="chevron-right" size={18} /></Link>
             {upstashConnected() && <CopyFromUpstash />}
             <InviteButton kind="account" title="Invite a new account" hint="For a coach or gym starting their own GainsTalk. They can't see your clients." />
             {accounts.length > 0 && (

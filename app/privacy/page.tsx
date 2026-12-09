@@ -49,6 +49,7 @@ export default function Privacy() {
       <ul>
         <li><strong>Vercel</strong>: hosts the app.</li>
         <li><strong>Supabase</strong>: stores the app&apos;s data and files, encrypted at rest.</li>
+            <li><strong>Website visits</strong>: on gainstalk.com we count visits (which site or link you came from, how far you scrolled, which buttons you pressed) in our own database. No cookies, no names or emails, nothing shared with advertisers.</li>
         <li><strong>Anthropic</strong>: writes reply drafts. Anthropic doesn&apos;t use this data to train its models.</li>
         <li><strong>Meta</strong>: delivers WhatsApp, Instagram and Messenger messages.</li>
       </ul>
