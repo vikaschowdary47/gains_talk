@@ -28,11 +28,13 @@ const isNumericId = (v: string) => /^\d{6,}$/.test(v);
 /** Turn Meta's error into a sentence a coach can act on. */
 export function explainMetaError(app: string, raw: string | { code?: number; message?: string; error_data?: { details?: string } }): string {
   let code: number | undefined;
+  let subcode: number | undefined;
   let message = "";
   if (typeof raw === "object") raw = JSON.stringify({ error: raw });
   try {
-    const e = (JSON.parse(raw) as { error?: { code?: number; message?: string; error_data?: { details?: string } } }).error;
+    const e = (JSON.parse(raw) as { error?: { code?: number; error_subcode?: number; message?: string; error_data?: { details?: string } } }).error;
     code = e?.code;
+    subcode = e?.error_subcode;
     message = e?.error_data?.details || e?.message || "";
   } catch {
     message = raw.slice(0, 160);
@@ -40,6 +42,10 @@ export function explainMetaError(app: string, raw: string | { code?: number; mes
   if (code === 131031) return `Meta has locked your ${app} Business account, so it isn't delivering messages. Check WhatsApp Manager (Business Support Home) for the reason, or contact Meta support.`;
   if (code === 131030) return `${app} only lets a test number send to numbers on its list. Add this number under "To" on Meta's API Setup page, then send again.`;
   if (code === 190) return `Your ${app} access token has expired. Make a new one, put it in Vercel and redeploy.`;
+  // Instagram/Messenger: the client hasn't messaged in the last 24 hours, so apps can't message them.
+  if (subcode === 2534022 || subcode === 2018278 || /outside of allowed window/i.test(message)) {
+    return `It's been more than 24 hours since this client last messaged, and ${app} only lets apps reply within 24 hours. Send it from the ${app} app instead: it's copied and the chat is opening.`;
+  }
   if (code === 131047) return `It's been more than 24 hours since this client last messaged, so ${app} won't deliver a free-form reply.`;
   if (code === 131026) return `${app} couldn't deliver to this number. Check that it's on ${app}.`;
   if (code === 10 || code === 200) return `The app doesn't have permission to send on ${app}.`;
