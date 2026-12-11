@@ -19,6 +19,6 @@ export async function GET() {
   return Response.json({
     v: `${db.messages.length}:${last}:${open}:${db.pending.length}:${db.contacts.length}:${stats}`,
     waiting: new Set(waiting.map((m) => m.clientId)).size,
-    newest: newest && who ? { id: newest.id, clientId: who.id, name: who.name, text: newest.text.slice(0, 120) } : null,
+    newest: newest && who ? { id: newest.id, clientId: who.id, name: who.name, text: newest.text.slice(0, 120), at: newest.at } : null,
   });
 }

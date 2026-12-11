@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Newest = { id: string; clientId: string; name: string; text: string } | null;
+type Newest = { id: string; clientId: string; name: string; text: string; at?: string } | null;
 type Pulse = { v: string; waiting?: number; newest?: Newest };
 
 let waitingNow = 0;
@@ -34,7 +34,8 @@ export function announceWaiting(count: number) {
 export default function LiveRefresh({ every = 5000 }: { every?: number }) {
   const router = useRouter();
   const last = useRef<string | null>(null);
-  const lastNewest = useRef<string | null | undefined>(undefined);
+  // Time of the newest client message seen so far; undefined until the first check.
+  const seenUpTo = useRef<string | undefined>(undefined);
   const [popup, setPopup] = useState<Newest>(null);
 
   useEffect(() => {
@@ -47,10 +48,11 @@ export default function LiveRefresh({ every = 5000 }: { every?: number }) {
         if (last.current !== null && p.v !== last.current) router.refresh();
         last.current = p.v;
         announceWaiting(p.waiting ?? 0);
-        const id = p.newest?.id ?? null;
-        // Pop up only for a message that arrived while this page was open.
-        if (lastNewest.current !== undefined && id && id !== lastNewest.current) setPopup(p.newest ?? null);
-        lastNewest.current = id;
+        // Pop up only for a message that arrived while this page was open, not for an older one
+        // that became "newest waiting" because you just answered the one after it.
+        const at = p.newest?.at ?? "";
+        if (seenUpTo.current !== undefined && at && at > seenUpTo.current) setPopup(p.newest ?? null);
+        if (seenUpTo.current === undefined || at > seenUpTo.current) seenUpTo.current = at;
       } catch {
         /* offline for a moment; try again next tick */
       }

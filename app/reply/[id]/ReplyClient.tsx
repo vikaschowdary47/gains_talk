@@ -142,7 +142,13 @@ export default function ReplyClient(p: Props) {
                 <span className="radio" aria-hidden="true" />
               </span>
               {drafts ? (
-                <span style={{ fontSize: 15, lineHeight: "21px" }}>{edits[a.key] ?? drafts[a.key]}</span>
+                <>
+                  {/* The card always shows the draft; your changes live in the box below. */}
+                  <span style={{ fontSize: 15, lineHeight: "21px" }}>{drafts[a.key]}</span>
+                  {edits[a.key] !== undefined && edits[a.key] !== drafts[a.key] && (
+                    <span className="small" style={{ color: "var(--peri-ink)", fontWeight: 700 }}>You edited this one below</span>
+                  )}
+                </>
               ) : (
                 <span className="stack-sm" style={{ width: "100%" }}>
                   <span className="skeleton" style={{ width: "92%" }} />
@@ -157,7 +163,7 @@ export default function ReplyClient(p: Props) {
       <section className="pad">
         <div className="draft-box" style={{ borderRadius: 22, padding: 14 }}>
           <label htmlFor="reply" className="draft-label" style={{ fontSize: 14 }}>
-            <Icon name="pencil" size={15} stroke={2.2} /> Add your own touch
+            <Icon name="pencil" size={15} stroke={2.2} /> Your message: edit it before sending
           </label>
           <textarea
             id="reply"
@@ -178,6 +184,9 @@ export default function ReplyClient(p: Props) {
               <div role="status" className="btn btn-big btn-mint" style={{ cursor: "default" }}>
                 <Icon name="check" stroke={2.6} /> Done with {first}
               </div>
+              <Link href={`/clients/${p.client.id}?tab=chat#compose`} className="btn btn-big btn-white">
+                <Icon name="chat" size={19} stroke={2.2} /> Send {first} another message
+              </Link>
               <Link href="/today" className="btn btn-big" style={{ background: "transparent", color: "var(--primary)", height: 44 }}>Back to Today</Link>
             </>
           ) : (
