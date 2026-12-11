@@ -52,8 +52,30 @@ const TABS = [
   { href: "/channels", label: "Channels", icon: "link" },
 ] as const;
 
+/** How many clients are waiting for a reply: fetched once, then kept current by LiveRefresh. */
+function useWaiting(): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const on = (e: Event) => setN(Number((e as CustomEvent).detail) || 0);
+    globalThis.addEventListener("gt:waiting", on);
+    fetch("/api/pulse", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p: { waiting?: number } | null) => { if (p) setN(p.waiting ?? 0); })
+      .catch(() => {});
+    return () => globalThis.removeEventListener("gt:waiting", on);
+  }, []);
+  return n;
+}
+
+const BADGED = new Set(["/today", "/clients"]);
+function Badge({ n, href }: { n: number; href: string }) {
+  if (n <= 0 || !BADGED.has(href)) return null;
+  return <span className="nav-badge" aria-label={`${n} waiting for a reply`}>{n > 9 ? "9+" : n}</span>;
+}
+
 export function Sidebar() {
   const path = usePathname();
+  const waiting = useWaiting();
   return (
     <aside className="sidebar" aria-label="GainsTalk">
       <Link href="/today" className="brand"><span aria-hidden="true"><LogoMark size={30} /></span>GainsTalk</Link>
@@ -64,6 +86,7 @@ export function Sidebar() {
             <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined}>
               <Icon name={t.icon} size={20} stroke={2.1} />
               {t.label}
+              <Badge n={waiting} href={t.href} />
             </Link>
           );
         })}
@@ -84,6 +107,7 @@ export function Sidebar() {
 /** Mobile: floating tab bar. Desktop: sidebar. */
 export function TabBar() {
   const path = usePathname();
+  const waiting = useWaiting();
   return (
     <>
       <Sidebar />
@@ -94,6 +118,7 @@ export function TabBar() {
             <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined}>
               <Icon name={t.icon} size={20} stroke={2.1} />
               {t.label}
+              <Badge n={waiting} href={t.href} />
             </Link>
           );
         })}

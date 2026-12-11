@@ -43,6 +43,10 @@ export interface ClientRow {
   channel: string;
   channelKey: keyof typeof CHANNELS;
   demo?: boolean;
+  /** The latest message, shown under the name: who sent it and the start of it. */
+  preview?: { mine: boolean; text: string };
+  /** ISO time of the latest message, for sorting. */
+  lastAt?: string;
 }
 
 export function clientRows(db: DB): ClientRow[] {
@@ -58,11 +62,14 @@ export function clientRows(db: DB): ClientRow[] {
       initials: c.initials,
       avatar: c.avatar,
       status,
-      statusLabel: status === "replies" ? "Reply ready" : status === "quiet" ? `${quiet.get(c.id)} days quiet` : c.nextSession ? `Session ${c.nextSession.when.split(" ")[0]}` : "On track",
+      statusLabel: status === "replies" ? "New message" : status === "quiet" ? `${quiet.get(c.id)} days quiet` : c.nextSession ? `Session ${c.nextSession.when.split(" ")[0]}` : "On track",
       when: last ? timeLabel(last.at) : "",
       channel: CHANNELS[channelKey].label,
       channelKey,
       demo: c.demo,
+      ...(last ? { preview: { mine: last.direction === "out", text: (last.audioUrl ? "Voice note" : last.text).replace(/\s+/g, " ").slice(0, 90) }, lastAt: last.at } : {}),
     };
-  });
+  })
+    // Clients waiting for a reply first (newest first), then everyone else by latest message.
+    .sort((a, b) => Number(b.status === "replies") - Number(a.status === "replies") || (b.lastAt ?? "").localeCompare(a.lastAt ?? ""));
 }

@@ -431,3 +431,17 @@ button { cursor: pointer; }
 .client-body { max-width: 720px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 14px; padding-top: 14px; }
 .chero .rings { position: absolute; right: -110px; top: -90px; pointer-events: none; }
 .chero > *:not(.rings) { position: relative; }
+
+/* New-message signals: count badge on Today / Clients, and the pop-up card. */
+.nav-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #E5484D; color: #fff; font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; }
+.sidebar nav a .nav-badge { margin-left: auto; }
+.tabbar a { position: relative; }
+.tabbar a .nav-badge { position: absolute; top: 4px; right: calc(50% - 22px); min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; padding: 0 5px; box-shadow: 0 0 0 2px var(--navy); }
+.new-msg { position: fixed; z-index: 60; right: 20px; bottom: calc(20px + var(--safe-bottom, 0px)); width: min(380px, calc(100% - 32px)); display: flex; align-items: flex-start; gap: 4px; padding: 14px 10px 14px 16px; border-radius: 18px; background: var(--navy); color: #fff; box-shadow: 0 14px 34px rgba(22, 24, 58, 0.35); }
+.new-msg-body { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; color: #fff; text-decoration: none; }
+.new-msg-title { font-size: 15px; font-weight: 800; }
+.new-msg-title::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #7BE0B8; margin-right: 8px; vertical-align: 2px; }
+.new-msg-text { font-size: 14px; line-height: 19px; color: rgba(255, 255, 255, 0.8); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.new-msg-x { flex: none; width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; color: rgba(255, 255, 255, 0.7); font-size: 22px; line-height: 1; cursor: pointer; }
+.new-msg-x:hover { background: rgba(255, 255, 255, 0.1); }
+@media (max-width: 1023px) { .new-msg { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(96px + var(--safe-bottom, 0px)); } }

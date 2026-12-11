@@ -144,13 +144,18 @@ export default function ClientsClient({ rows, hidden, owner, admin, me, coaches,
           <ul className="list cards">
             {shown.map((r) => (
               <li key={r.id}>
-                <Link href={`/clients/${r.id}`} className="list-item">
+                <Link href={`/clients/${r.id}`} className="list-item" style={r.status === "replies" ? { boxShadow: "inset 4px 0 0 #3A6FF2" } : undefined}>
                   <Avatar initials={r.initials} color={r.avatar} size={46} />
                   <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                     <span className="row" style={{ justifyContent: "space-between", gap: 8 }}>
                       <span style={{ fontSize: 16, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span>
                       <span className="small muted" style={{ flex: "none" }}>{r.when}</span>
                     </span>
+                    {r.preview && (
+                      <span className="small" style={{ color: r.status === "replies" ? "var(--ink)" : "var(--muted)", fontWeight: r.status === "replies" ? 700 : 400, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {r.preview.mine ? "You: " : ""}{r.preview.text}
+                      </span>
+                    )}
                     <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                       <span className="pill" style={{ height: 24, background: STATUS[r.status].bg, color: STATUS[r.status].ink }}>{r.statusLabel}</span>
                       <ChannelChip channel={r.channelKey} />
