@@ -128,15 +128,67 @@ const p = (t: string): Cell => ({ v: "p", t });
 
 /** GainsTalk, Instagram and WhatsApp auto-replies, Google Forms, Trainerize. Checked December 2026. */
 const COMPARE: { row: string; cells: [Cell, Cell, Cell, Cell] }[] = [
-  { row: "Clients keep using the apps they already have", cells: [y("Instagram, WhatsApp, texts, email"), y("Yes"), y("A link they open"), n("They install the Trainerize app")] },
-  { row: "Picks up weight, sleep and steps from their messages", cells: [y("Yes, from every chat"), n(), n("Only what they type in the form"), n("They log it in the app")] },
-  { row: "A profile per client with history and charts", cells: [y("Yes"), n(), p("A row in a spreadsheet"), y("Yes")] },
-  { row: "Remembers what you promised each client", cells: [y("Yes, with reminders"), n(), n(), n()] },
-  { row: "Tells you who has gone quiet", cells: [y("Yes, with a message ready"), n(), n(), p("Scheduled nudges")] },
-  { row: "Replies written for this client", cells: [y("Drafted from their history, you tap send"), p("The same saved text for everyone"), n(), p("Scheduled auto-messages")] },
-  { row: "Weekly check-ins", cells: [y("A link, answers go onto their charts"), n(), p("Answers land in a sheet you read"), y("In the app")] },
-  { row: "Workout programs and meal plans", cells: [n("Not yet: keep your current tool"), n(), n(), y("Yes")] },
-  { row: "Price", cells: [y("Free in early access"), y("Free"), y("Free"), p("From $10/mo for 2 clients, $50/mo for 15")] },
+  {
+    row: "Clients keep using the apps they already have",
+    cells: [
+      y("Instagram, WhatsApp, texts, email"),
+      y("Yes"),
+      y("A link they open"),
+      n("They install the Trainerize app"),
+    ],
+  },
+  {
+    row: "Picks up weight, sleep and steps from their messages",
+    cells: [
+      y("Yes, from every chat"),
+      n(),
+      n("Only what they type in the form"),
+      n("They log it in the app"),
+    ],
+  },
+  {
+    row: "A profile per client with history and charts",
+    cells: [y("Yes"), n(), p("A row in a spreadsheet"), y("Yes")],
+  },
+  {
+    row: "Remembers what you promised each client",
+    cells: [y("Yes, with reminders"), n(), n(), n()],
+  },
+  {
+    row: "Tells you who has gone quiet",
+    cells: [y("Yes, with a message ready"), n(), n(), p("Scheduled nudges")],
+  },
+  {
+    row: "Replies written for this client",
+    cells: [
+      y("Drafted from their history, you tap send"),
+      p("The same saved text for everyone"),
+      n(),
+      p("Scheduled auto-messages"),
+    ],
+  },
+  {
+    row: "Weekly check-ins",
+    cells: [
+      y("A link, answers go onto their charts"),
+      n(),
+      p("Answers land in a sheet you read"),
+      y("In the app"),
+    ],
+  },
+  {
+    row: "Workout programs and meal plans",
+    cells: [n("Not yet: keep your current tool"), n(), n(), y("Yes")],
+  },
+  {
+    row: "Price",
+    cells: [
+      y("Free in early access"),
+      y("Free"),
+      y("Free"),
+      p("From $10/mo for 2 clients, $50/mo for 15"),
+    ],
+  },
 ];
 
 const FAQS: { q: string; a: string[] }[] = [
@@ -170,27 +222,52 @@ const FAQS: { q: string; a: string[] }[] = [
   },
   {
     q: "I do check-ins on Zoom calls. Where does this fit?",
-    a: ["Keep the calls. GainsTalk puts everything a client has told you since the last call on one page, so you start the call knowing where they are. Between calls, it catches what they text you, so nothing waits a week."],
+    a: [
+      "Keep the calls. GainsTalk puts everything a client has told you since the last call on one page, so you start the call knowing where they are. Between calls, it catches what they text you, so nothing waits a week.",
+    ],
   },
   {
     q: "It looks like a lot to learn. How long does setup take?",
-    a: ["About five minutes: connect Instagram, then tick which chats are clients. After that, the Today screen shows only the clients who need you. You don't have to set anything else up."],
+    a: [
+      "About five minutes: connect Instagram, then tick which chats are clients. After that, the Today screen shows only the clients who need you. You don't have to set anything else up.",
+    ],
   },
   {
     q: "I only have a few clients. Is it worth it?",
-    a: ["That's the best time to start. DMs and spreadsheets usually start breaking down at around 8 to 10 clients, and it's easier to have every client's history in one place before that happens than after."],
+    a: [
+      "That's the best time to start. DMs and spreadsheets usually start breaking down at around 8 to 10 clients, and it's easier to have every client's history in one place before that happens than after.",
+    ],
   },
-  { q: "Does it reply to my clients by itself?", a: ["No. GainsTalk drafts the reply and you decide: send it, edit it, or record a voice note. Nothing goes out without your tap."] },
-  { q: "Do my clients have to download anything?", a: ["No. They keep messaging you where they already do. Check-ins and their own page open from a link in any browser."] },
+  {
+    q: "Does it reply to my clients by itself?",
+    a: [
+      "No. GainsTalk drafts the reply and you decide: send it, edit it, or record a voice note. Nothing goes out without your tap.",
+    ],
+  },
+  {
+    q: "Do my clients have to download anything?",
+    a: [
+      "No. They keep messaging you where they already do. Check-ins and their own page open from a link in any browser.",
+    ],
+  },
   {
     q: "What if Instagram or WhatsApp change their rules?",
-    a: ["Your clients' profiles, history and check-ins live in your GainsTalk account, not in those apps. Every client also has their own page to message you and check in, and you keep their email and phone, so you can always reach them."],
+    a: [
+      "Your clients' profiles, history and check-ins live in your GainsTalk account, not in those apps. Every client also has their own page to message you and check in, and you keep their email and phone, so you can always reach them.",
+    ],
   },
   {
     q: "Is my clients' data private?",
-    a: ["Yes. Each account's data is kept separate and only you (and coaches you add) can see it. Client messages are never used to train AI models, and you can delete your data at any time."],
+    a: [
+      "Yes. Each account's data is kept separate and only you (and coaches you add) can see it. Client messages are never used to train AI models, and you can delete your data at any time.",
+    ],
   },
-  { q: "What does it cost?", a: ["It's free while GainsTalk is in early access. If paid plans come later, you'll hear well before anything changes, and you can export your data or leave at any time."] },
+  {
+    q: "What does it cost?",
+    a: [
+      "It's free while GainsTalk is in early access. If paid plans come later, you'll hear well before anything changes, and you can export your data or leave at any time.",
+    ],
+  },
 ];
 
 const Mark = ({ c }: { c: Cell }) => <span className={`lp-${c.v}`}>{c.t}</span>;
@@ -213,34 +290,79 @@ export default function CoachesPage() {
             <LogoMark size={34} variant="dark" />
             GainsTalk
           </Link>
-          <Link href="/login" className="lp-login" data-track="login">Log in</Link>
+          <Link href="/login" className="lp-login" data-track="login">
+            Log in
+          </Link>
         </header>
 
-        <section className="lp-wrap lp-hero" aria-labelledby="hero-h" data-section="hero">
-          <h1 id="hero-h">Your clients text you their progress. GainsTalk keeps track of it.</h1>
+        <section
+          className="lp-wrap lp-hero"
+          aria-labelledby="hero-h"
+          data-section="hero"
+        >
+          <h1 id="hero-h">
+            Your clients text you their progress. GainsTalk keeps track of it.
+          </h1>
           <p className="lp-lead">
-            For online coaches on Instagram and WhatsApp. Every weight, workout and promise from your chats lands on the
-            right client&apos;s profile, and your reply is drafted. Try it:
+            For online coaches on Instagram and WhatsApp. Every weight, workout
+            and promise from your chats lands on the right client&apos;s
+            profile, and your reply is drafted. Try it:
           </p>
-          <div data-section="demo"><LiveDemo /></div>
+          <div data-section="demo">
+            <LiveDemo />
+          </div>
           <div className="lp-ctas">
-            <a href={start} className="lp-btn lp-primary" data-track={google ? "google" : "start_free"} data-visit="">{startLabel}</a>
-            {google && <a href="/signup" className="lp-btn lp-ghost" data-track="email_signup" data-visit="">Use email instead</a>}
-            <span className="lp-free">Free while we&apos;re in early access.</span>
+            <a
+              href={start}
+              className="lp-btn lp-primary"
+              data-track={google ? "google" : "start_free"}
+              data-visit=""
+            >
+              {startLabel}
+            </a>
+            {google && (
+              <a
+                href="/signup"
+                className="lp-btn lp-ghost"
+                data-track="email_signup"
+                data-visit=""
+              >
+                Use email instead
+              </a>
+            )}
+            <span className="lp-free">
+              Free while we&apos;re in early access.
+            </span>
           </div>
         </section>
       </div>
 
       <main>
-        <section className="lp-wrap lp-sec" aria-labelledby="cmp-h" data-section="compare">
+        <section
+          className="lp-wrap lp-sec"
+          aria-labelledby="cmp-h"
+          data-section="compare"
+        >
           <h2 id="cmp-h">How it compares</h2>
-          <p>What coaches use today, side by side. GainsTalk doesn&apos;t replace your workout app. It covers the conversations around it.</p>
-          <div className="lp-scroll" role="region" aria-label="Comparison table, scrolls sideways on small screens" tabIndex={0}>
+          <p>
+            What coaches use today, side by side. GainsTalk doesn&apos;t replace
+            your workout app. It covers the conversations around it.
+          </p>
+          <div
+            className="lp-scroll"
+            role="region"
+            aria-label="Comparison table, scrolls sideways on small screens"
+            tabIndex={0}
+          >
             <table className="lp-cmp">
               <thead>
                 <tr>
-                  <th scope="col"><span className="sr-only">Feature</span></th>
-                  <th scope="col" className="lp-us">GainsTalk</th>
+                  <th scope="col">
+                    <span className="sr-only">Feature</span>
+                  </th>
+                  <th scope="col" className="lp-us">
+                    GainsTalk
+                  </th>
                   <th scope="col">Instagram &amp; WhatsApp auto-replies</th>
                   <th scope="col">Google Forms</th>
                   <th scope="col">Trainerize</th>
@@ -251,45 +373,94 @@ export default function CoachesPage() {
                   <tr key={r.row}>
                     <th scope="row">{r.row}</th>
                     {r.cells.map((c, i) => (
-                      <td key={i} className={i === 0 ? "lp-us" : undefined}><Mark c={c} /></td>
+                      <td key={i} className={i === 0 ? "lp-us" : undefined}>
+                        <Mark c={c} />
+                      </td>
                     ))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="lp-cmpnote">Trainerize prices from trainerize.com, December 2026. Features change, so check each product before you decide.</p>
+          <p className="lp-cmpnote">
+            Trainerize prices from trainerize.com, December 2026. Features
+            change, so check each product before you decide.
+          </p>
         </section>
 
-        <section className="lp-wrap lp-sec" aria-labelledby="faq-h" data-section="faq">
+        <section
+          className="lp-wrap lp-sec"
+          aria-labelledby="faq-h"
+          data-section="faq"
+        >
           <h2 id="faq-h">Questions coaches ask</h2>
           <div className="lp-faq">
             {FAQS.map((f) => (
               <details key={f.q}>
                 <summary>{f.q}</summary>
-                <div className="lp-a">{f.a.map((para) => <p key={para}>{para}</p>)}</div>
+                <div className="lp-a">
+                  {f.a.map((para) => (
+                    <p key={para}>{para}</p>
+                  ))}
+                </div>
               </details>
             ))}
           </div>
           {contact && (
             <p className="lp-ask">
-              Still have a question? <a href={`mailto:${contact}?subject=Question%20about%20GainsTalk`} data-track="contact">Email me at {contact}</a>. I read every message.
+              Still have a question?{" "}
+              <a
+                href={`mailto:${contact}?subject=Question%20about%20GainsTalk`}
+                data-track="contact"
+              >
+                Email me at {contact}
+              </a>
+              . I read every message.
             </p>
           )}
         </section>
 
-        <section className="lp-wrap" aria-labelledby="close-h" data-section="close">
+        <section
+          className="lp-wrap"
+          aria-labelledby="close-h"
+          data-section="close"
+        >
           <div className="lp-close">
             <h2 id="close-h">New, and free while it&apos;s early</h2>
-            <p>GainsTalk is being built with a small group of online coaches. Join now and it&apos;s free, and what you ask for shapes what gets built next.</p>
+            <p>
+              GainsTalk is being built with a small group of online coaches.
+              Join now and it&apos;s free, and what you ask for shapes what gets
+              built next.
+            </p>
             <div className="lp-ctas">
-              <a href={start} className="lp-btn lp-primary" data-track={google ? "google" : "start_free"} data-visit="">{startLabel}</a>
-              <Link href="/login" className="lp-btn lp-quiet" data-track="login">Log in</Link>
+              <a
+                href={start}
+                className="lp-btn lp-primary"
+                data-track={google ? "google" : "start_free"}
+                data-visit=""
+              >
+                {startLabel}
+              </a>
+              <Link
+                href="/login"
+                className="lp-btn lp-quiet"
+                data-track="login"
+              >
+                Log in
+              </Link>
             </div>
             <div className="lp-trust">
-              <div><b>Nothing sends without you</b>Every reply waits for your tap.</div>
-              <div><b>Never used to train AI</b>Your clients&apos; messages stay private to your account.</div>
-              <div><b>Clients can always reach you</b>Each one has their own page, whatever an app changes.</div>
+              <div>
+                <b>Nothing sends without you</b>Every reply waits for your tap.
+              </div>
+              <div>
+                <b>Never used to train AI</b>Your clients&apos; messages stay
+                private to your account.
+              </div>
+              <div>
+                <b>Clients can always reach you</b>Each one has their own page,
+                whatever an app changes.
+              </div>
             </div>
           </div>
         </section>
@@ -298,6 +469,7 @@ export default function CoachesPage() {
       <footer className="lp-wrap lp-foot" data-section="end">
         <span>GainsTalk</span>
         <nav aria-label="Legal">
+          <Link href="/about">About</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
           <Link href="/data-deletion">Data deletion</Link>
