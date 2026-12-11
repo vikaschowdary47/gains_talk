@@ -63,6 +63,8 @@ export interface Contact {
   phone?: string;
   /** Two-letter country code ("US", "IN"), set by the coach. Otherwise guessed from a phone number. */
   country?: string;
+  /** Last check-in reminder email (ISO), so nobody gets two in one day. */
+  remindedAt?: string;
 }
 
 /** What a client sent through their check-in link. */
@@ -70,12 +72,31 @@ export interface CheckinAnswers {
   weight?: number;
   unit?: "lb" | "kg";
   workouts?: number;
+  /** Average daily steps this week. */
+  steps?: number;
   sleep?: number;
   energy?: number;
   diet?: number;
   wins?: string;
   struggles?: string;
+  /** Answers to the coach's own questions. */
+  custom?: { id: string; label: string; kind: CustomQuestionKind; value: string | number; unit?: string }[];
 }
+
+export type CustomQuestionKind = "text" | "number" | "scale";
+
+/** The weekly check-in form, as the coach set it up. */
+export interface CheckinFormSettings {
+  /** Built-in questions that are switched off (all are on by default). */
+  off: BuiltinQuestion[];
+  /** The coach's own questions, in order. */
+  custom: { id: string; label: string; kind: CustomQuestionKind; unit?: string }[];
+  /** Check-in day, 0 = Sunday … 6 = Saturday. Clients with an email get a reminder that morning. */
+  day?: number;
+  reminders?: boolean;
+}
+
+export type BuiltinQuestion = "weight" | "workouts" | "steps" | "sleep" | "energy" | "diet" | "wins" | "struggles" | "photos";
 
 export interface Signal {
   key: string;
@@ -223,6 +244,8 @@ export interface Settings {
   igRoute?: { base: string; account: string };
   /** The coach's connected Instagram professional account (Instagram Login). */
   instagram?: { userId: string; username?: string; token: string; expiresAt: string; connectedAt: string };
+  /** The weekly check-in form: which questions, the coach's own, and the check-in day. */
+  checkinForm?: CheckinFormSettings;
 }
 
 /** The person signed in, as far as one loaded copy of the data is concerned. */

@@ -79,6 +79,12 @@ export const emails = {
     text: `Hi ${name || "there"}, welcome to GainsTalk.\n\nStart by bringing in your clients: connect Instagram or WhatsApp, or paste a chat. GainsTalk builds a profile for each client from what they send you, keeps track of what you promised, and drafts replies in your voice.\n\nIf anything is confusing, just reply to this email.`,
     button: { label: "Open GainsTalk", url },
   }),
+  checkinReminder: (to: string, name: string, coach: string, url: string): Email => ({
+    to,
+    subject: `Time for your weekly check-in`,
+    text: `Hi ${name || "there"}, it's check-in day. Tell ${coach} how your week went: it takes about 2 minutes, and you can add progress photos.`,
+    button: { label: "Do my check-in", url },
+  }),
   joinedTeam: (to: string, name: string, team: string, url: string): Email => ({
     to,
     subject: `You've joined ${team} on GainsTalk`,

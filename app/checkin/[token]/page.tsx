@@ -4,6 +4,7 @@ import { checkinTarget } from "@/lib/accounts";
 import { readDB } from "@/lib/store";
 import { firstName } from "@/lib/util";
 import CheckinForm from "./CheckinForm";
+import { formOf } from "@/lib/checkin";
 import ClientMessages from "./ClientMessages";
 import { timeLabel } from "@/lib/util";
 
@@ -48,7 +49,7 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
               <h1 className="display" style={{ fontSize: 28, lineHeight: "32px", fontWeight: 800, margin: 0 }}>Hey {firstName(client.name)}, how was your week?</h1>
               <p className="small muted" style={{ margin: 0 }}>About 2 minutes. Skip anything you don&apos;t track. Only your coach sees this.</p>
             </div>
-            <CheckinForm token={token} unit={lastWeight?.unit === "kg" ? "kg" : "lb"} />
+            <CheckinForm token={token} unit={lastWeight?.unit === "kg" ? "kg" : "lb"} form={formOf(db!)} />
           </>
         )}
       </div>

@@ -91,6 +91,10 @@ export default function ClientsClient({ rows, hidden, owner, admin, me, coaches,
             <span className="small muted" style={{ fontWeight: 600 }}>Add clients:</span>
             <Link href="/import/instagram" className="btn btn-pill sm btn-white">From Instagram</Link>
             <Link href="/import/whatsapp" className="btn btn-pill sm btn-white">From WhatsApp</Link>
+            <Link href="/import/sheet" className="btn btn-pill sm btn-white">From a spreadsheet</Link>
+            <Link href="/checkin-form" className="btn btn-pill sm btn-white" style={{ marginLeft: "auto" }}>
+              <Icon name="note" size={15} stroke={2.2} /> Weekly check-in form
+            </Link>
           </div>
         )}
 

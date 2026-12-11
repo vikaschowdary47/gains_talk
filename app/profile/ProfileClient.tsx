@@ -144,6 +144,11 @@ export default function ProfileClient(p: Props) {
           Your reply style <Icon name="chevron-right" size={18} />
         </Link>
         {p.isAdmin && (
+          <Link href="/checkin-form" className="btn btn-white" style={{ justifyContent: "space-between" }}>
+            Weekly check-in form <Icon name="chevron-right" size={18} />
+          </Link>
+        )}
+        {p.isAdmin && (
           <Link href="/team" className="btn btn-white" style={{ justifyContent: "space-between" }}>
             Your team <Icon name="chevron-right" size={18} />
           </Link>
