@@ -39,7 +39,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const result = isSampleContact(contact)
     ? { via: "demo" as const }
     : windowClosesAt(db, contact.id, channel) === null
-      ? manualResult(db, contact.id, channel, text, `${app} only lets apps message someone within 24 hours of their last message. It's copied: paste it in the ${app} chat that's opening.`)
+      ? manualResult(db, contact.id, channel, text, `${app} only lets apps message someone within 24 hours of their last message. It's copied for you to send from ${app}.`)
       : await sendReply(contact, channel, text, db);
 
   const promise = await updateDB((fresh) => recordSent(fresh, { clientId: contact.id, channel, text, result, sentBy: sender?.memberId ?? undefined }));

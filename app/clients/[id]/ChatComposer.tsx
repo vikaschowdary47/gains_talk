@@ -55,7 +55,9 @@ export default function ChatComposer({
       } else tab?.close();
       setNote({
         text: res.openUrl
-          ? `Copied. Paste it in the ${app} chat that just opened and tap send. It shows up here once it's sent.`
+          ? app === "Instagram"
+            ? `Copied. Their Instagram profile just opened: tap Message, paste, and send. It shows up here once it's sent.`
+            : `Copied. Paste it in the ${app} chat that just opened and tap send. It shows up here once it's sent.`
           : res.error ?? `Copied. Send it to ${first} from ${app}.`,
         tone: "warn",
       });
@@ -72,7 +74,7 @@ export default function ChatComposer({
     : win === "open"
       ? `Sends as a ${app} message. ${app} lets GainsTalk message ${first} until ${closesLabel}.`
       : win === "closed"
-        ? `It's been over 24 hours since ${first} messaged, so ${app} won't let apps send. The button copies your message and opens the ${app} chat.`
+        ? `It's been over 24 hours since ${first} messaged, so ${app} won't let apps send. The button copies your message and opens ${app === "Instagram" ? "their Instagram profile" : `the ${app} chat`}.`
         : `Sends on ${app}.`;
 
   return (

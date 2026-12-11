@@ -42,8 +42,12 @@ export function manualSendUrl(channel: Channel, handle: string | undefined, text
     }
     case "email":
       return `mailto:${handle}?body=${t}`;
-    case "instagram":
-      return `https://ig.me/m/${handle.replace(/^@/, "")}`;
+    case "instagram": {
+      // Their profile, which opens on web and in the app. (ig.me/m/<name> only works
+      // for business accounts in the app; on the web it lands on "page isn't available".)
+      const name = handle.replace(/^@/, "").trim();
+      return /^[\w.]{1,30}$/.test(name) ? `https://www.instagram.com/${name}/` : undefined;
+    }
     case "messenger":
       return `https://m.me/${handle}`;
     default:

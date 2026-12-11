@@ -44,7 +44,7 @@ export function explainMetaError(app: string, raw: string | { code?: number; mes
   if (code === 190) return `Your ${app} access token has expired. Make a new one, put it in Vercel and redeploy.`;
   // Instagram/Messenger: the client hasn't messaged in the last 24 hours, so apps can't message them.
   if (subcode === 2534022 || subcode === 2018278 || /outside of allowed window/i.test(message)) {
-    return `It's been more than 24 hours since this client last messaged, and ${app} only lets apps reply within 24 hours. Send it from the ${app} app instead: it's copied and the chat is opening.`;
+    return `It's been more than 24 hours since this client last messaged, and ${app} only lets apps reply within 24 hours. Send it from the ${app} app instead: it's copied for you.`;
   }
   if (code === 131047) return `It's been more than 24 hours since this client last messaged, so ${app} won't deliver a free-form reply.`;
   if (code === 131026) return `${app} couldn't deliver to this number. Check that it's on ${app}.`;
