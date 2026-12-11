@@ -325,7 +325,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                       {st.change !== null && st.change !== 0 ? (
                         <span style={{ fontSize: 14, fontWeight: 600 }}>{st.change > 0 ? "Up" : "Down"} {num(Math.abs(st.change))} {st.latest.unit} since {shortDate(st.points[0].at)}</span>
                       ) : (
-                        <span className="small muted">{st.points.length > 1 ? "No change yet" : "Logged once"}</span>
+                        <span className="small muted">{st.points.length > 1 ? "No change yet" : "Logged once. The chart starts with the next one."}</span>
                       )}
                     </div>
                     <StatChart points={st.points} unit={st.latest.unit} label={st.label} />

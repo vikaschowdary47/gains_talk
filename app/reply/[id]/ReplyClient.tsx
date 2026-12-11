@@ -76,13 +76,23 @@ export default function ReplyClient(p: Props) {
       <Toast msg={toast} />
       <header className="hero" style={{ borderRadius: "0 0 28px 28px", gap: 12 }}>
         <Link href="/today" className="back-light"><Icon name="chevron-left" size={24} stroke={2.2} /> Today</Link>
-        <div className="row">
-          <Avatar initials={p.client.initials} color={p.client.avatar} size={52} />
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4 }}>
-            <h1 className="display" style={{ fontSize: 26, lineHeight: "30px", fontWeight: 700 }}>
-              {p.mode === "nudge" ? `Check in with ${first}` : `Reply to ${first}`}
-            </h1>
-            <ChannelChip channel={p.channel} />
+        <div className="row" style={{ justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <Link href={`/clients/${p.client.id}`} className="row" style={{ color: "inherit", textDecoration: "none" }} title={`Open ${first}'s profile`}>
+            <Avatar initials={p.client.initials} color={p.client.avatar} size={52} />
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4 }}>
+              <h1 className="display" style={{ fontSize: 26, lineHeight: "30px", fontWeight: 700 }}>
+                {p.mode === "nudge" ? `Check in with ${first}` : `Reply to ${first}`}
+              </h1>
+              <ChannelChip channel={p.channel} />
+            </div>
+          </Link>
+          <div className="row" style={{ gap: 8 }}>
+            <Link href={`/clients/${p.client.id}?tab=progress`} className="btn btn-pill btn-peri" style={{ height: 40 }}>
+              <Icon name="star" size={16} stroke={2.4} /> Progress
+            </Link>
+            <Link href={`/clients/${p.client.id}`} className="btn btn-pill" style={{ height: 40, background: "rgba(255,255,255,0.12)", color: "#fff" }}>
+              Profile
+            </Link>
           </div>
         </div>
       </header>
