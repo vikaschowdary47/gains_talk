@@ -12,6 +12,8 @@ import { Avatar, ChannelChip, Sidebar } from "@/components/ui";
 import RemoveClient from "./RemoveClient";
 import CatchUp from "./CatchUp";
 import CheckinLink from "./CheckinLink";
+import ChatComposer from "./ChatComposer";
+import { replyChannel, windowClosesAt } from "@/lib/outgoing";
 import { igIdsOf } from "@/lib/ig-history";
 import { currentBrief } from "@/lib/brief";
 import { statSummary } from "@/lib/stats";
@@ -95,6 +97,13 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const badge = { "check-in": ["Needs a check-in", "#FFF3D6", "#5A3E00"], "on-track": ["On track", "#DDF4E8", "#15603C"], steady: ["Steady", "#E7E8F1", "#2E3352"], new: ["Getting started", "#E7E8F1", "#2E3352"] }[brief.status];
   const tone = { warn: "#A8410F", good: "#15603C", info: "var(--muted)" } as const;
   const lastCheckin = msgs.find((m) => m.channel === "checkin");
+  // The Chat tab's message box: which app it sends on and whether that app's 24-hour window is open.
+  const sendOn = (() => { const ch = replyChannel(db, c.id); return ch === "checkin" ? "portal" : ch; })();
+  const closes = windowClosesAt(db, c.id, sendOn);
+  const sendWindow: "open" | "closed" | "none" = closes === "none" ? "none" : closes ? "open" : "closed";
+  const closesLabel = typeof closes === "string" && closes !== "none"
+    ? `${dayLabel(closes) === "Today" ? "today" : new Date(closes).toLocaleDateString("en-US", { weekday: "long", timeZone: tz })} at ${clock(closes)}`
+    : undefined;
   const messageHref = !editable ? null : waiting ? `/reply/${waiting.id}` : lastIn ? `/reply/${lastIn.id}?mode=nudge` : null;
   // The three numbers that matter most: problems first.
   const keySignals = [...brief.signals].sort((a, b) => (a.level === "warn" ? 0 : 1) - (b.level === "warn" ? 0 : 1)).slice(0, 3);
@@ -221,7 +230,11 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         {tab === "chat" && (
           <section className="pad" aria-label="Conversation">
             {thread.length === 0 ? (
-              <p className="small muted" style={{ margin: "0 4px" }}>No messages yet.</p>
+              <p className="small muted" style={{ margin: "0 4px" }}>
+                {sendOn === "instagram" || sendOn === "messenger"
+                  ? `No messages yet. ${CHANNELS[sendOn].label} only lets apps reply after ${first} messages you, so their first DM shows up here. You can message them on their GainsTalk page any time.`
+                  : "No messages yet."}
+              </p>
             ) : (
               <div className="card" style={{ gap: 6, borderRadius: 20, padding: "14px 12px" }}>
                 {msgs.length > thread.length && <p className="small muted center" style={{ margin: "0 0 4px" }}>Showing the last {thread.length} of {msgs.length} messages</p>}
@@ -259,6 +272,17 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                   );
                 })}
               </div>
+            )}
+            {editable && (
+              <ChatComposer
+                clientId={c.id}
+                first={first}
+                app={CHANNELS[sendOn]?.label ?? sendOn}
+                window={sendWindow}
+                closesLabel={closesLabel}
+                hasPage={Boolean(c.checkinToken)}
+                onPage={sendOn === "portal"}
+              />
             )}
           </section>
         )}

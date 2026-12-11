@@ -128,6 +128,17 @@ function saveEchoes(db: DB, echoes: IgEvent[]): number {
     );
     if (sentHere) {
       sentHere.externalId ??= mid;
+      // Copied in GainsTalk and sent from the Instagram app: it really went out now.
+      if (sentHere.sentVia === "manual") {
+        delete sentHere.sentVia;
+        delete sentHere.sendError;
+        for (const m of db.messages) {
+          if (m.clientId === client.id && m.status === "needs_reply" && m.at <= at) {
+            m.status = "replied";
+            m.repliedWith = text;
+          }
+        }
+      }
       known.add(mid);
       continue;
     }
