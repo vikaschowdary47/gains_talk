@@ -59,12 +59,24 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       status: "info" as const,
       ...(sender?.memberId ? { sentBy: sender.memberId } : {}),
     };
-    fresh.messages.push({
+    const externalId = "externalId" in result && result.externalId ? result.externalId : undefined;
+    const saved = {
       ...out,
       sentVia: result.via,
       ...("error" in result && result.error ? { sendError: result.error } : {}),
-      ...("externalId" in result && result.externalId ? { externalId: result.externalId } : {}),
-    });
+      ...(externalId ? { externalId } : {}),
+    };
+    // Instagram echoes every sent DM back to the webhook, sometimes before this save lands.
+    // If the echo got here first, keep that one message and fill in the details instead of adding a twin.
+    const echo = result.via === "api"
+      ? fresh.messages.find(
+          (x) => x.clientId === msg.clientId && x.direction === "out" && !x.sentVia &&
+            ((externalId && x.externalId === externalId) ||
+              (x.text.trim() === text.trim() && Math.abs(Date.parse(x.at) - Date.parse(out.at)) < 10 * 60_000)),
+        )
+      : undefined;
+    if (echo) Object.assign(echo, { ...saved, id: echo.id, at: echo.at });
+    else fresh.messages.push(saved);
     const p = detectPromise(fresh, out);
     if (p) fresh.promises.push(p);
     return p;

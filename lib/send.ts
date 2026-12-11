@@ -122,7 +122,8 @@ export async function sendReply(contact: Contact, channel: Channel, text: string
       { Authorization: `Bearer ${igToken(db)}` },
       { recipient: { id: apiId }, message: { text } }
     );
-    if (!err) return { via: "api" };
+    // Keep Instagram's message id: its echo of this reply carries the same id.
+    if (!err) return { via: "api", ...(lastId ? { externalId: lastId } : {}) };
     console.error("[send] Instagram API error:", err);
     return manual(`${explainMetaError("Instagram", err)} The reply is copied so you can send it yourself.`);
   }
