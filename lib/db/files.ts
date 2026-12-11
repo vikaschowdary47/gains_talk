@@ -98,3 +98,36 @@ export async function readFile(teamId: string, name: string): Promise<Buffer | n
   if (!res.ok) throw new Error(`Couldn't read the file (${res.status}).`);
   return Buffer.from(await res.arrayBuffer());
 }
+
+/** Delete every file in a team's folder (used when an account is deleted). Best effort. */
+export async function deleteTeamFiles(teamId: string): Promise<void> {
+  if (!SAFE_PART.test(teamId)) return;
+  const cfg = storageConfig();
+  if (!cfg) {
+    try {
+      fs.rmSync(path.join(/*turbopackIgnore: true*/ localDir(), teamId), { recursive: true, force: true });
+    } catch {
+      /* nothing stored locally */
+    }
+    return;
+  }
+  const headers = { Authorization: `Bearer ${cfg.key}`, apikey: cfg.key, "Content-Type": "application/json" };
+  for (let round = 0; round < 20; round++) {
+    const list = await fetch(`${cfg.url}/storage/v1/object/list/${BUCKET}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ prefix: `${teamId}/`, limit: 1000, offset: 0 }),
+      cache: "no-store",
+    });
+    if (!list.ok) return;
+    const names = ((await list.json()) as { name: string }[]).map((f) => `${teamId}/${f.name}`);
+    if (names.length === 0) return;
+    const del = await fetch(`${cfg.url}/storage/v1/object/${BUCKET}`, {
+      method: "DELETE",
+      headers,
+      body: JSON.stringify({ prefixes: names }),
+      cache: "no-store",
+    });
+    if (!del.ok) return;
+  }
+}

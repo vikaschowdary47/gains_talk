@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 type Name =
   | "send" | "pencil" | "mic" | "chevron-left" | "chevron-right" | "check" | "clock" | "chat" | "mail"
   | "photo" | "note" | "app" | "text" | "sun" | "people" | "star" | "link" | "plus" | "search" | "lock"
-  | "share" | "copy" | "quote" | "question" | "play" | "refresh" | "sliders" | "image";
+  | "share" | "copy" | "quote" | "question" | "play" | "refresh" | "sliders" | "image" | "user";
 
 const PATHS: Record<Name, ReactNode> = {
   send: (<><path d="M21 3L10 14" /><path d="M21 3l-7 18-4-7-7-4z" /></>),
@@ -20,6 +20,7 @@ const PATHS: Record<Name, ReactNode> = {
   app: <path d="M6.5 8v8M17.5 8v8M3.5 10v4M20.5 10v4M6.5 12h11" />,
   text: (<><path d="M4 6h16v10H8l-4 3z" /><path d="M8 10h8M8 13h5" /></>),
   sun: (<><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>),
+  user: (<><circle cx="12" cy="8" r="3.8" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></>),
   people: (<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8" /><path d="M18 14.2a6.5 6.5 0 0 1 3.5 5.8" /></>),
   star: <path d="M12 3.5l2.6 5.4 5.9.7-4.4 4 1.2 5.9-5.3-3-5.3 3 1.2-5.9-4.4-4 5.9-.7z" />,
   link: (<><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" /><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" /></>),

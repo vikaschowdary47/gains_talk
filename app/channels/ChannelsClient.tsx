@@ -217,6 +217,9 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
           <span>Client messages stay private to your account and are never used to train AI models.</span>
         </p>
         <button className="btn" style={{ background: "transparent", color: "var(--muted)", fontSize: 14 }} onClick={reset}>Start over with demo data</button>
+        <Link href="/profile" className="btn btn-white">
+          <Icon name="user" size={18} /> Your profile
+        </Link>
         <Link href="/team" className="btn btn-white">
           <Icon name="share" size={18} /> Your team
         </Link>

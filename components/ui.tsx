@@ -67,6 +67,10 @@ export function Sidebar() {
             </Link>
           );
         })}
+        <Link href="/profile" aria-current={path === "/profile" ? "page" : undefined}>
+          <Icon name="user" size={20} stroke={2.1} />
+          Profile
+        </Link>
       </nav>
       <Link href="/add" className="add"><Icon name="plus" size={18} stroke={2.4} /> Add a message</Link>
       <p className="side-foot">

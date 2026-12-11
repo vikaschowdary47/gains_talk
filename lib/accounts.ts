@@ -395,3 +395,56 @@ export async function newCheckinToken(teamId: string, clientId: string): Promise
   await db()`insert into checkin_links (token, team_id, client_id) values (${token}, ${teamId}, ${clientId})`;
   return token;
 }
+
+/* ---------- Profile ---------- */
+
+/** How this person signs in: a password, Google, or both. */
+export async function signInMethods(coachId: string): Promise<{ password: boolean; google: boolean }> {
+  const [row] = await db()<{ password_hash: string | null; google_sub: string | null }[]>`
+    select password_hash, google_sub from coaches where id = ${coachId}`;
+  return { password: Boolean(row?.password_hash), google: Boolean(row?.google_sub) };
+}
+
+export async function updateName(coachId: string, name: string): Promise<{ error?: string }> {
+  const clean = name.trim().replace(/\s+/g, " ");
+  if (!clean) return { error: "Enter your name." };
+  if (clean.length > 80) return { error: "That name is too long." };
+  await db()`update coaches set name = ${clean} where id = ${coachId} and role = 'coach'`;
+  return {};
+}
+
+/**
+ * Change (or, for someone who only used Google, add) a password. The current password is
+ * required when there is one. Every other login stops working; the caller re-issues this one.
+ */
+export async function changePassword(coachId: string, current: string, next: string): Promise<{ error?: string; wrongCurrent?: boolean }> {
+  const [row] = await db()<{ password_hash: string | null }[]>`
+    select password_hash from coaches where id = ${coachId} and role = 'coach'`;
+  if (!row) return { error: "This account can't change its password here." };
+  if (row.password_hash && !(await passwordMatches(current, row.password_hash))) {
+    return { error: "Your current password isn't right.", wrongCurrent: true };
+  }
+  const r = await setPassword(coachId, next);
+  return r.error ? { error: r.error } : {};
+}
+
+/**
+ * Delete this person's account. A coach on someone's team is taken off it (their clients go
+ * back to the admin, messages kept). A team admin with no other coaches deletes the whole
+ * team: clients, messages, notes, check-in links and the Instagram connection.
+ */
+export async function deleteAccount(member: Member): Promise<{ error?: string; teamId?: string }> {
+  if (member.platformOwner) return { error: "The GainsTalk owner account can't be deleted." };
+  if (member.teamRole === "coach") {
+    const ok = await removeMember(member.teamId, member.id);
+    return ok ? {} : { error: "Couldn't delete the account. Try again." };
+  }
+  const others = await db()<{ n: number }[]>`
+    select count(*)::int as n from coaches where team_id = ${member.teamId} and id <> ${member.id}`;
+  if ((others[0]?.n ?? 0) > 0) {
+    return { error: "Remove the other coaches on your team first (Your team page), then delete your account." };
+  }
+  // Every team table, the coach and their tokens go with the team (on delete cascade).
+  await db()`delete from teams where id = ${member.teamId}`;
+  return { teamId: member.teamId };
+}
