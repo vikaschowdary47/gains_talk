@@ -56,7 +56,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
         : instagramApiReady(db)
           ? "Connected with a token from your Meta app. DMs arrive here and replies send straight from here."
         : instagramLoginReady()
-          ? "Sign in with Instagram and tap Allow. DMs then arrive here, and replies send from here. Your account needs to be a Creator or Business account: in Instagram, Settings → Account type and tools → Switch to professional account."
+          ? "Connect your Instagram professional account (Business or Creator). DMs then arrive here, and replies send from here."
           : "Not connected yet.",
       tech: !ig && !instagramApiReady(db) && !instagramLoginReady() ? `GainsTalk can't see ${instagramMissing().join(", ")} in Vercel yet. Add ${instagramMissing().length > 1 ? "them" : "it"} for Production and redeploy.` : undefined,
       connect: !ig && !instagramApiReady(db) && instagramLoginReady() ? { href: "/api/instagram/connect", label: "Connect Instagram" } : undefined,

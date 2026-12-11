@@ -3,8 +3,7 @@ import { SESSION_COOKIE, validSession } from "@/lib/auth";
 
 /** Pages and endpoints anyone can reach. Everything else needs the owner login. */
 const PUBLIC_PAGES = ["/s", "/yt", "/ig", "/tt", "/coaches", "/login", "/signup", "/forgot", "/reset", "/join", "/checkin", "/privacy", "/terms", "/data-deletion"];
-// /api/cron/ checks its own CRON_SECRET instead of a login.
-const PUBLIC_API = ["/api/track", "/api/login", "/api/signup", "/api/auth/google", "/api/password/", "/api/email/verify/", "/api/join", "/api/checkin/", "/api/leads", "/api/webhooks/", "/api/intake/", "/api/cron/"];
+const PUBLIC_API = ["/api/track", "/api/login", "/api/signup", "/api/auth/google", "/api/password/", "/api/email/verify/", "/api/join", "/api/checkin/", "/api/leads", "/api/webhooks/", "/api/intake/"];
 
 function isPublic(path: string): boolean {
   if (PUBLIC_PAGES.some((p) => path === p || path.startsWith(`${p}/`))) return true;
