@@ -39,7 +39,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
   const ig = db.settings.instagram;
   const wa = db.settings.whatsapp;
   const waSignup = !wa && whatsappSignupReady()
-    ? { appId: process.env.META_APP_ID!, configId: process.env.WHATSAPP_CONFIG_ID!, graphVersion: graphVersion(), esVersion: process.env.WHATSAPP_SIGNUP_VERSION || "v5" }
+    ? { appId: process.env.META_APP_ID!, configId: process.env.WHATSAPP_CONFIG_ID!, graphVersion: graphVersion(), esVersion: process.env.WHATSAPP_SIGNUP_VERSION || "v4" }
     : undefined;
   const igNotice =
     sp.ig === "connected" ? `Instagram connected${ig?.username ? ` as @${ig.username}` : ""}.`

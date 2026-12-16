@@ -102,7 +102,8 @@ export default function WhatsAppConnect({ signup, onDone, onError }: { signup: W
         config_id: signup.configId,
         response_type: "code",
         override_default_response_type: true,
-        extras: { version: signup.esVersion },
+        // featureType adds "use the number on my WhatsApp Business app" (it keeps working on the phone).
+        extras: { version: signup.esVersion, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
       },
     );
   };
