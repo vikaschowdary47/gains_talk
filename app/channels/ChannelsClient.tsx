@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { Channel } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 import { ChannelIcon, TabBar, Toast, postJSON, useToast } from "@/components/ui";
+import WhatsAppConnect, { type WaSignup } from "./WhatsAppConnect";
 
 export interface ChannelRow {
   channel: Channel;
@@ -15,7 +16,9 @@ export interface ChannelRow {
   /** A sign-in button for this channel (Instagram Login). */
   connect?: { href: string; label: string };
   /** Show a Disconnect button for this connected channel. */
-  disconnect?: "instagram";
+  disconnect?: "instagram" | "whatsapp";
+  /** WhatsApp Business app numbers: past chats can still be brought in (once, first 24 hours). */
+  history?: { clients: number };
   /** Latest webhook call from Meta; null = expected but nothing yet. */
   lastHook?: { at: string; when: string; ok: boolean; result: string } | null;
   /** Setup notes for whoever runs GainsTalk; folded away from coaches. */
@@ -30,7 +33,7 @@ const BADGE: Record<ChannelRow["state"], { label: string; bg: string; ink: strin
   manual: { label: "Share in", bg: "var(--amber-tint)", ink: "var(--amber-ink)" },
 };
 
-export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: number; ignoredCount: number; forwarding: string; emailReady: boolean; ai: boolean; filesReady: boolean; notice?: string; owner?: boolean }) {
+export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: number; ignoredCount: number; forwarding: string; emailReady: boolean; ai: boolean; filesReady: boolean; notice?: string; owner?: boolean; waSignup?: WaSignup }) {
   const router = useRouter();
   const [toast, showToast] = useToast();
   useEffect(() => {
@@ -39,10 +42,19 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
     router.replace("/channels", { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.notice]);
-  const disconnect = async (what: "instagram") => {
-    if (!window.confirm("Disconnect Instagram? DMs stop coming in until you connect again. Messages already here stay.")) return;
+  const disconnect = async (what: "instagram" | "whatsapp") => {
+    const name = what === "instagram" ? "Instagram" : "WhatsApp";
+    if (!window.confirm(`Disconnect ${name}? ${what === "instagram" ? "DMs stop" : "Messages stop"} coming in until you connect again. Messages already here stay.`)) return;
     await postJSON(`/api/${what}/disconnect`, {});
-    showToast("Instagram disconnected");
+    showToast(`${name} disconnected`);
+    router.refresh();
+  };
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const askHistory = async () => {
+    setHistoryBusy(true);
+    const res = await postJSON("/api/whatsapp/history", {});
+    setHistoryBusy(false);
+    showToast(res.error ?? "Asked WhatsApp for past chats. Keep the WhatsApp Business app open on your phone for a few minutes.");
     router.refresh();
   };
 
@@ -128,6 +140,13 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
                   {r.connect && (
                     <a href={r.connect.href} className="btn btn-pill sm btn-primary">{r.connect.label}</a>
                   )}
+                  {r.channel === "whatsapp" && p.waSignup && (
+                    <WhatsAppConnect
+                      signup={p.waSignup}
+                      onDone={(msg) => { showToast(msg); router.push("/import/whatsapp?first=1"); }}
+                      onError={(msg) => showToast(msg)}
+                    />
+                  )}
                   {r.disconnect && (
                     <button type="button" className="btn btn-pill sm" onClick={() => disconnect(r.disconnect!)}>Disconnect</button>
                   )}
@@ -140,6 +159,19 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
                     </button>
                   )}
                 </span>
+                {r.history && (
+                  <div className="notice peri" style={{ marginTop: 8, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 0 }}>
+                    <p style={{ margin: "0 0 8px" }}>
+                      Bring in up to 6 months of past chats with your {r.history.clients || ""} WhatsApp client{r.history.clients === 1 ? "" : "s"}. Only clients&apos; chats are kept. WhatsApp allows this once, in the first 24 hours, so pick your clients first.
+                    </p>
+                    <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                      <Link href="/import/whatsapp" className="btn btn-pill sm">Pick clients</Link>
+                      <button type="button" className="btn btn-pill sm btn-primary" onClick={askHistory} disabled={historyBusy || !r.history.clients}>
+                        {historyBusy ? "Asking…" : "Bring in past chats"}
+                      </button>
+                    </span>
+                  </div>
+                )}
                 {waCheck && waCheck.channel === r.channel && (
                   <div className="wa-check" role="status">
                     <ul>
@@ -152,7 +184,7 @@ export default function ChannelsClient(p: { rows: ChannelRow[]; clientCount: num
                     </ul>
                     {waCheck.canFix && (
                       <button type="button" className="btn btn-pill sm btn-primary" onClick={() => checkWhatsApp(true, r.channel)} disabled={checking}>
-                        {checking ? "Linking…" : r.channel === "instagram" ? "Send this account's DMs to GainsTalk" : "Link this WhatsApp account"}
+                        {checking ? "Linking…" : r.channel === "instagram" ? "Send this account's DMs to GainsTalk" : "Fix it"}
                       </button>
                     )}
                   </div>

@@ -37,20 +37,25 @@ export type AdmitResult =
  * - Unknown sender: dropped. We keep their name and handle (no message text)
  *   so the coach can add them as a client later if they want.
  */
-export function admit(db: DB, channel: Channel, handle: string, displayName?: string): AdmitResult {
+export function admit(db: DB, channel: Channel, handle: string, displayName?: string, fromContacts = false): AdmitResult {
   const contact = findByHandle(db, channel, handle);
   if (contact?.isClient) return { admitted: true, client: contact };
 
   db.settings.ignoredCount += 1;
   if (!contact) {
-    const exists = db.pending.some((p) => p.handle.channel === channel && sameHandle(channel, norm(channel, p.handle.value), norm(channel, handle)));
+    const exists = db.pending.find((p) => p.handle.channel === channel && sameHandle(channel, norm(channel, p.handle.value), norm(channel, handle)));
     if (!exists) {
       db.pending.push({
         id: uid("pc_"),
         name: displayName?.trim() || handle,
         handle: { channel, value: handle },
         firstSeen: new Date().toISOString(),
+        ...(fromContacts ? { fromContacts: true } : {}),
       });
+    } else if (exists.fromContacts && !fromContacts) {
+      // A saved contact just messaged: now they show on Today like any new person.
+      delete exists.fromContacts;
+      exists.firstSeen = new Date().toISOString();
     }
     return { admitted: false, reason: "unknown_sender" };
   }

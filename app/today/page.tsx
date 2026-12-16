@@ -52,7 +52,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     .map((c) => ({ id: c.id, name: c.name, when: c.nextSession!.when, topic: c.nextSession!.topic }))
     .sort((a, b) => soon(a.when) - soon(b.when));
 
-  const pending = db.pending.map((p) => ({ id: p.id, name: p.name, channel: p.handle.channel, handle: p.handle.value, seen: timeLabel(p.firstSeen) }));
+  const pending = db.pending.filter((p) => !p.fromContacts).map((p) => ({ id: p.id, name: p.name, channel: p.handle.channel, handle: p.handle.value, seen: timeLabel(p.firstSeen) }));
 
   const today = todayLabel();
 

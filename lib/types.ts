@@ -215,6 +215,8 @@ export interface PendingContact {
   name: string;
   handle: Handle;
   firstSeen: string;
+  /** From the coach's WhatsApp Business app contacts, not a message: listed under Clients → From WhatsApp, not on Today. */
+  fromContacts?: boolean;
 }
 
 export interface TeamSettings {
@@ -244,6 +246,8 @@ export interface Settings {
   igRoute?: { base: string; account: string };
   /** The coach's connected Instagram professional account (Instagram Login). */
   instagram?: { userId: string; username?: string; token: string; expiresAt: string; connectedAt: string };
+  /** The coach's connected WhatsApp Business number (Embedded Signup). */
+  whatsapp?: WhatsAppConnection;
   /** The weekly check-in form: which questions, the coach's own, and the check-in day. */
   checkinForm?: CheckinFormSettings;
 }
@@ -291,4 +295,26 @@ export interface Lead {
   clients: string;
   channel: string;
   at: string;
+}
+
+export interface WhatsAppConnection {
+  phoneId: string;
+  wabaId: string;
+  token: string;
+  /** "+1 312 555 0142", as Meta shows it. */
+  number?: string;
+  /** The business name WhatsApp shows clients. */
+  name?: string;
+  /** The number stays on the WhatsApp Business app on the coach's phone too (coexistence). */
+  businessApp: boolean;
+  connectedAt: string;
+  /** Two-step verification PIN set when GainsTalk registered the number. */
+  pin?: string;
+  /** When the WhatsApp Business app contacts and past chats were asked for (once each, within 24 hours). */
+  contactsSyncAt?: string;
+  historySyncAt?: string;
+  /** Contacts shared from the WhatsApp Business app so far. */
+  contactsShared?: number;
+  /** Past messages brought in for clients. */
+  historyImported?: number;
 }

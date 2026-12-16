@@ -89,6 +89,7 @@ interface Snapshot {
   webhookLog: string;
   dataVersion: number;
   instagram: string;
+  whatsapp: string;
   rows: Record<string, Map<string, string>>;
 }
 
@@ -176,14 +177,16 @@ function checkCoachChanges(c: Collection, before: Map<string, string> | undefine
 const rowKey = (item: unknown, position: number) => `${position}|${JSON.stringify(item)}`;
 
 type Instagram = NonNullable<Settings["instagram"]>;
+type WhatsApp = NonNullable<Settings["whatsapp"]>;
 
-function splitSettings(s: Settings): { rest: Omit<Settings, "instagram">; instagram?: Instagram } {
-  const { instagram, ...rest } = s;
-  return { rest, instagram };
+/** Connections (with their tokens) live in their own tables, encrypted, not in the settings JSON. */
+function splitSettings(s: Settings): { rest: Omit<Settings, "instagram" | "whatsapp">; instagram?: Instagram; whatsapp?: WhatsApp } {
+  const { instagram, whatsapp, ...rest } = s;
+  return { rest, instagram, whatsapp };
 }
 
 function takeSnapshot(data: DB, version: number): Snapshot {
-  const { rest, instagram } = splitSettings(data.settings);
+  const { rest, instagram, whatsapp } = splitSettings(data.settings);
   const rows: Snapshot["rows"] = {};
   for (const c of COLLECTIONS) {
     const map = new Map<string, string>();
@@ -196,6 +199,7 @@ function takeSnapshot(data: DB, version: number): Snapshot {
     webhookLog: JSON.stringify(data.webhookLog ?? []),
     dataVersion: data.version,
     instagram: JSON.stringify(instagram ?? null),
+    whatsapp: JSON.stringify(whatsapp ?? null),
     rows,
   };
 }
@@ -207,7 +211,7 @@ export async function loadWorkspace(teamId: string): Promise<DB | null> {
     select settings, webhook_log, data_version, version from workspaces where team_id = ${teamId}`;
   if (!ws) return null;
 
-  const [lists, [ig]] = await Promise.all([
+  const [lists, [ig], [wa]] = await Promise.all([
     Promise.all(
       COLLECTIONS.map((c) => sql<{ data: Item }[]>`
         select data from ${sql(c.table)} where team_id = ${teamId} order by position, id`),
@@ -215,6 +219,9 @@ export async function loadWorkspace(teamId: string): Promise<DB | null> {
     sql<{ instagram_user_id: string; username: string | null; access_token_encrypted: string; expires_at: Date | null; connected_at: Date }[]>`
       select instagram_user_id, username, access_token_encrypted, expires_at, connected_at
       from instagram_connections where team_id = ${teamId}`,
+    sql<{ phone_number_id: string; waba_id: string; access_token_encrypted: string; details: Partial<WhatsApp> & { pinEncrypted?: string }; connected_at: Date }[]>`
+      select phone_number_id, waba_id, access_token_encrypted, details, connected_at
+      from whatsapp_connections where team_id = ${teamId}`,
   ]);
 
   const settings: Settings = { ...ws.settings };
@@ -227,6 +234,22 @@ export async function loadWorkspace(teamId: string): Promise<DB | null> {
         token,
         expiresAt: ig.expires_at?.toISOString() ?? "",
         connectedAt: ig.connected_at.toISOString(),
+      };
+    }
+  }
+
+  if (wa) {
+    const token = decryptSecret(wa.access_token_encrypted);
+    if (token) {
+      const { pinEncrypted, ...details } = wa.details ?? {};
+      settings.whatsapp = {
+        ...details,
+        businessApp: Boolean(details.businessApp),
+        phoneId: wa.phone_number_id,
+        wabaId: wa.waba_id,
+        token,
+        pin: pinEncrypted ? decryptSecret(pinEncrypted) ?? undefined : undefined,
+        connectedAt: wa.connected_at.toISOString(),
       };
     }
   }
@@ -252,7 +275,7 @@ export async function loadWorkspace(teamId: string): Promise<DB | null> {
 export async function saveWorkspace(teamId: string, data: DB, opts: { checkVersion: boolean; coach?: CoachLimits }): Promise<void> {
   const before = snapshots.get(data);
   const after = takeSnapshot(data, 0);
-  const { rest, instagram } = splitSettings(data.settings);
+  const { rest, instagram, whatsapp } = splitSettings(data.settings);
 
   const newVersion = await db().begin(async (tx) => {
     const [ws] = await tx<{ version: string }[]>`
@@ -286,6 +309,7 @@ export async function saveWorkspace(teamId: string, data: DB, opts: { checkVersi
     }
     for (const c of COLLECTIONS) await saveCollection(tx, teamId, c, data, before?.rows[c.table], after.rows[c.table]);
     if (!opts.coach && (!before || before.instagram !== after.instagram)) await saveInstagram(tx, teamId, instagram);
+    if (!opts.coach && (!before || before.whatsapp !== after.whatsapp)) await saveWhatsApp(tx, teamId, whatsapp);
     return version;
   });
 
@@ -351,6 +375,26 @@ async function saveInstagram(tx: Tx, teamId: string, ig: Instagram | undefined) 
       connected_at = excluded.connected_at`;
 }
 
+async function saveWhatsApp(tx: Tx, teamId: string, wa: WhatsApp | undefined) {
+  if (!wa?.phoneId || !wa.token) {
+    await tx`delete from whatsapp_connections where team_id = ${teamId}`;
+    return;
+  }
+  const { token, pin, phoneId, wabaId, connectedAt, ...rest } = wa;
+  const details = { ...rest, ...(pin ? { pinEncrypted: encryptSecret(pin) } : {}) };
+  // One number belongs to one team: connecting it here unlinks it elsewhere.
+  await tx`delete from whatsapp_connections where phone_number_id = ${phoneId} and team_id <> ${teamId}`;
+  await tx`
+    insert into whatsapp_connections (team_id, phone_number_id, waba_id, access_token_encrypted, details, connected_at)
+    values (${teamId}, ${phoneId}, ${wabaId}, ${encryptSecret(token)}, ${tx.json(details as never)}, ${isoOrNull(connectedAt) ?? new Date().toISOString()})
+    on conflict (team_id) do update set
+      phone_number_id = excluded.phone_number_id,
+      waba_id = excluded.waba_id,
+      access_token_encrypted = excluded.access_token_encrypted,
+      details = excluded.details,
+      connected_at = excluded.connected_at`;
+}
+
 /** Remove everything in a coach's workspace (used by "Start over"). Early-access leads are kept. */
 export async function deleteWorkspace(teamId: string): Promise<void> {
   await db().begin(async (tx) => {
@@ -359,6 +403,7 @@ export async function deleteWorkspace(teamId: string): Promise<void> {
     }
     await tx`delete from checkin_links where team_id = ${teamId}`;
     await tx`delete from instagram_connections where team_id = ${teamId}`;
+    await tx`delete from whatsapp_connections where team_id = ${teamId}`;
     await tx`delete from workspaces where team_id = ${teamId}`;
   });
 }

@@ -66,3 +66,44 @@ The copy button disappears when they're gone.
 - Two saves at the same moment (a webhook arriving while you tap Send) can't
   overwrite each other: each workspace has a version number and a save that loses
   the race reloads and retries.
+
+# Turning on WhatsApp (Embedded Signup)
+
+Coaches tap **Connect WhatsApp** on Channels. Meta's window opens; they sign in
+with Facebook, pick or create their business portfolio and type their number:
+
+- **A number already on the WhatsApp Business app**: they scan a QR code in the
+  app. The number keeps working on their phone, and replies from either place
+  land in GainsTalk. Their contacts come in so they can tick clients, and they
+  can bring in up to 6 months of client chats (Meta allows this once, within
+  24 hours of connecting).
+- **A new number** (not on any WhatsApp): Meta texts or calls it with a code.
+- A number on personal WhatsApp has to move to the WhatsApp Business app first.
+
+One-time setup in the Meta app (GainsTalk is the Tech Provider):
+
+1. Run `supabase/migrations/0006_whatsapp.sql` in the Supabase SQL Editor.
+2. App Dashboard → Use cases → WhatsApp → Customize → **Tech Provider onboarding**:
+   finish the steps (business verification is done).
+3. App Review: request **Advanced Access** for `whatsapp_business_messaging` and
+   `whatsapp_business_management`. Until it's approved, only people with a role on
+   the app (admin, developer or tester) can connect.
+4. Facebook Login for Business → Configurations → **Create**: login variation
+   *WhatsApp Embedded Signup*, permissions `whatsapp_business_management` and
+   `whatsapp_business_messaging`. Copy the configuration ID.
+5. Facebook Login for Business → Settings: add `https://www.gainstalk.com` to
+   **Allowed domains for the JavaScript SDK** and turn on *Login with the JavaScript SDK*.
+6. WhatsApp → Configuration → Webhook: callback
+   `https://www.gainstalk.com/api/webhooks/whatsapp`, verify token = the value of
+   `WHATSAPP_VERIFY_TOKEN`. Subscribe to `messages`, `smb_message_echoes`,
+   `history`, `smb_app_state_sync` and `account_update`.
+7. Vercel → Environment Variables (Production): `WHATSAPP_CONFIG_ID`,
+   `WHATSAPP_VERIFY_TOKEN` (any long random string), then redeploy.
+   `META_APP_ID` and `META_APP_SECRET` are already there for Instagram.
+
+Cost (Meta bills the coach, not GainsTalk): replies sent within 24 hours of the
+client's last message are "service messages". Since October 1, 2026 Meta charges
+for them after the first 1,000 per number each month (about $0.006 each in the US).
+Each coach adds a payment method in WhatsApp Manager → Overview → Add payment method.
+Messages that start a conversation (outside 24 hours) need a Meta-approved
+template, which GainsTalk doesn't send yet: it copies the reply and opens WhatsApp.

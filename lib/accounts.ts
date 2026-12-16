@@ -448,3 +448,13 @@ export async function deleteAccount(member: Member): Promise<{ error?: string; t
   await db()`delete from teams where id = ${member.teamId}`;
   return { teamId: member.teamId };
 }
+
+/** Which team a WhatsApp number belongs to (webhooks carry the number's id, or the account's id). */
+export async function teamForWhatsApp(phoneNumberId: string | undefined, wabaId?: string): Promise<string> {
+  if (!phoneNumberId && !wabaId) return OWNER;
+  const [row] = await db()<{ team_id: string }[]>`
+    select team_id from whatsapp_connections
+    where phone_number_id = ${phoneNumberId ?? ""} or waba_id = ${wabaId ?? ""}
+    order by (phone_number_id = ${phoneNumberId ?? ""}) desc limit 1`;
+  return row?.team_id ?? OWNER;
+}

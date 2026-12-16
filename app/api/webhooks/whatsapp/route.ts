@@ -1,33 +1,52 @@
 import { after } from "next/server";
 import { logPendingStats } from "@/lib/stats";
 import { readDB, writeDB } from "@/lib/store";
-import { findByHandle } from "@/lib/privacy";
-import { ingest } from "@/lib/ingest";
+import { admit, findByHandle } from "@/lib/privacy";
+import { addHandle, ingest } from "@/lib/ingest";
 import { explainMetaError } from "@/lib/send";
 import { verifyChallenge, verifyMetaSignature } from "@/lib/meta";
 import { uid } from "@/lib/util";
 import { SIGNATURE_HELP, describe, logHook, loggedChallenge, recordHook } from "@/lib/hooklog";
+import { teamForWhatsApp } from "@/lib/accounts";
+import { runAsTeam } from "@/lib/team-context";
 import type { IngestResult } from "@/lib/ingest";
+import type { DB } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 /** Meta calls this once to confirm the webhook URL. */
 export async function GET(req: Request) {
-  return loggedChallenge("whatsapp", verifyChallenge(req, process.env.WHATSAPP_VERIFY_TOKEN));
+  return loggedChallenge("whatsapp", verifyChallenge(req, process.env.WHATSAPP_VERIFY_TOKEN || process.env.META_VERIFY_TOKEN));
 }
+
+type WaContent = { text?: { body: string }; image?: { caption?: string }; video?: { caption?: string }; document?: { caption?: string; filename?: string }; reaction?: { emoji?: string } };
+type WaMessage = WaContent & { from?: string; from_user_id?: string; to?: string; id: string; timestamp: string; type: string };
 
 interface WaValue {
-  contacts?: { wa_id: string; profile?: { name?: string } }[];
-  messages?: { from: string; id: string; timestamp: string; type: string; text?: { body: string }; image?: { caption?: string } }[];
+  metadata?: { phone_number_id?: string; display_phone_number?: string };
+  contacts?: { wa_id?: string; user_id?: string; profile?: { name?: string } }[];
+  messages?: WaMessage[];
   /** Coexistence: messages the coach sent from the WhatsApp Business app on their phone. */
-  message_echoes?: { to: string; id: string; timestamp: string; type: string; text?: { body: string } }[];
+  message_echoes?: (WaMessage & { to_user_id?: string })[];
   /** Delivery updates for messages we sent: sent, delivered, read or failed. */
   statuses?: { id: string; status: string; errors?: { code?: number; message?: string; error_data?: { details?: string } }[] }[];
+  /** Coexistence: past chats from the WhatsApp Business app, in chunks. */
+  history?: { metadata?: { phase?: number; progress?: number }; threads?: { id?: string; context?: { wa_id?: string; user_id?: string }; messages?: WaMessage[] }[]; errors?: { code?: number }[] }[];
+  /** Coexistence: contacts from the WhatsApp Business app. */
+  state_sync?: { type?: string; action?: "add" | "remove"; contact?: { full_name?: string; first_name?: string; phone_number?: string; user_id?: string } }[];
+  /** account_update: e.g. the coach removed GainsTalk from their WhatsApp account. */
+  event?: string;
 }
+type Entry = { id?: string; changes?: { field?: string; value?: WaValue }[] };
+
+const textOf = (m: WaContent & { type: string }) =>
+  m.text?.body ?? m.image?.caption ?? m.video?.caption ?? m.document?.caption ?? (m.reaction?.emoji ? `Reacted ${m.reaction.emoji}` : undefined) ?? `[${m.type === "media_placeholder" ? "photo or file" : m.type} message]`;
 
 /**
- * Incoming WhatsApp messages (Cloud API + Coexistence echoes).
- * Every message passes the privacy gate first. Non-clients are dropped.
+ * Everything WhatsApp sends for connected numbers: client messages, the coach's
+ * own replies from the Business app, delivery failures, contacts and past chats.
+ * Each number belongs to one team. Every message passes the privacy gate:
+ * only chosen clients are stored.
  */
 export async function POST(req: Request) {
   const raw = await req.text();
@@ -35,29 +54,47 @@ export async function POST(req: Request) {
     await recordHook("whatsapp", false, SIGNATURE_HELP);
     return new Response("Bad signature", { status: 401 });
   }
-  const payload = JSON.parse(raw || "{}") as { entry?: { changes?: { field?: string; value?: WaValue }[] }[] };
+  let payload: { entry?: Entry[] };
+  try {
+    payload = JSON.parse(raw || "{}");
+  } catch {
+    return Response.json({ ok: true, stored: 0 });
+  }
+
+  // Group the changes by the team that owns the number (or the WhatsApp account).
+  const byTeam = new Map<string, Entry[]>();
+  for (const entry of payload.entry ?? []) {
+    const phoneId = entry.changes?.find((c) => c.value?.metadata?.phone_number_id)?.value?.metadata?.phone_number_id;
+    const team = await teamForWhatsApp(phoneId, entry.id);
+    byTeam.set(team, [...(byTeam.get(team) ?? []), entry]);
+  }
+  let stored = 0;
+  for (const [team, entries] of byTeam) stored += await runAsTeam(team, () => handle(entries));
+  if (stored) after(() => logPendingStats());
+  return Response.json({ ok: true, stored });
+}
+
+async function handle(entries: Entry[]): Promise<number> {
   const db = await readDB();
   let stored = 0;
   let echoes = 0;
   const results: IngestResult[] = [];
+  const notes: string[] = [];
 
-  for (const entry of payload.entry ?? []) {
+  for (const entry of entries) {
     for (const change of entry.changes ?? []) {
       const v = change.value ?? {};
-      const names = new Map((v.contacts ?? []).map((c) => [c.wa_id, c.profile?.name]));
+      const names = new Map((v.contacts ?? []).map((c) => [c.wa_id ?? c.user_id ?? "", c.profile?.name]));
 
       for (const msg of v.messages ?? []) {
-        const text = msg.text?.body ?? msg.image?.caption ?? `[${msg.type} message]`;
-        const res = ingest(db, {
-          channel: "whatsapp",
-          handle: msg.from,
-          name: names.get(msg.from),
-          text,
-          at: Number(msg.timestamp) * 1000,
-          externalId: msg.id,
-        });
+        const handle = msg.from ?? msg.from_user_id;
+        if (!handle) continue;
+        const res = ingest(db, { channel: "whatsapp", handle, name: names.get(handle), text: textOf(msg), at: Number(msg.timestamp) * 1000, externalId: msg.id });
         results.push(res);
-        if (res.stored) stored++; // non-clients are dropped inside ingest, never stored
+        if (res.stored) {
+          stored++; // non-clients are dropped inside ingest, never stored
+          if (msg.from && msg.from_user_id) addHandle(res.client, "whatsapp", msg.from_user_id);
+        }
       }
 
       for (const st of v.statuses ?? []) {
@@ -65,31 +102,104 @@ export async function POST(req: Request) {
         const sent = db.messages.find((m) => m.direction === "out" && m.externalId === st.id);
         const why = explainMetaError("WhatsApp", st.errors?.[0] ?? {});
         if (sent) sent.sendError = `Not delivered. ${why}`;
-        logHook(db, "whatsapp", false, `A reply wasn't delivered. ${why}`);
+        notes.push(`A reply wasn't delivered. ${why}`);
       }
 
       for (const echo of v.message_echoes ?? []) {
-        const contact = findByHandle(db, "whatsapp", echo.to);
-        if (!contact?.isClient) continue;
-        db.messages.filter((m) => m.clientId === contact.id && m.status === "needs_reply").forEach((m) => (m.status = "replied"));
-        db.messages.push({
-          id: uid("wa_"),
-          clientId: contact.id,
-          channel: "whatsapp",
-          direction: "out",
-          text: echo.text?.body ?? `[${echo.type}]`,
-          at: new Date(Number(echo.timestamp) * 1000).toISOString(),
-          status: "info",
-        });
-        stored++;
-        echoes++;
+        if (saveOwnMessage(db, echo.to ?? echo.to_user_id, echo, true)) {
+          stored++;
+          echoes++;
+        }
+      }
+
+      for (const chunk of v.history ?? []) {
+        if (chunk.errors?.some((e) => e.code === 2593109)) {
+          notes.push("Past chats weren't shared: the WhatsApp Business app said no.");
+          continue;
+        }
+        let n = 0;
+        for (const thread of chunk.threads ?? []) {
+          const who = thread.context?.wa_id ?? thread.id ?? thread.context?.user_id;
+          for (const m of thread.messages ?? []) if (saveHistory(db, who, m)) n++;
+        }
+        stored += n;
+        if (db.settings.whatsapp) db.settings.whatsapp.historyImported = (db.settings.whatsapp.historyImported ?? 0) + n;
+        const progress = chunk.metadata?.progress;
+        notes.push(`Past chats: ${n} client message${n === 1 ? "" : "s"} brought in${progress !== undefined ? ` (${progress}% done)` : ""}.`);
+      }
+
+      let contacts = 0;
+      for (const s of v.state_sync ?? []) {
+        if (s.type !== "contact" || !s.contact) continue;
+        const handle = s.contact.phone_number ?? s.contact.user_id;
+        if (!handle) continue;
+        if (s.action === "remove") {
+          db.pending = db.pending.filter((p) => !(p.handle.channel === "whatsapp" && p.handle.value === handle));
+          continue;
+        }
+        if (findByHandle(db, "whatsapp", handle)) continue;
+        // Name and number only, never messages: the coach picks clients from these.
+        admit(db, "whatsapp", handle, s.contact.full_name || s.contact.first_name, true);
+        db.settings.ignoredCount = Math.max(0, db.settings.ignoredCount - 1); // a contact list isn't an ignored message
+        contacts++;
+      }
+      if (contacts) {
+        if (db.settings.whatsapp) db.settings.whatsapp.contactsShared = (db.settings.whatsapp.contactsShared ?? 0) + contacts;
+        notes.push(`${contacts} WhatsApp contact${contacts === 1 ? "" : "s"} shared. Pick your clients under Clients → From WhatsApp.`);
+      }
+
+      if (change.field === "account_update" && v.event) {
+        if (/PARTNER_REMOVED|ACCOUNT_DELETED|DISCONNECTED/i.test(v.event) && db.settings.whatsapp && entry.id === db.settings.whatsapp.wabaId) {
+          delete db.settings.whatsapp;
+          notes.push("WhatsApp was disconnected from GainsTalk in Meta. Connect again to keep getting messages.");
+        } else notes.push(`WhatsApp account update: ${v.event.toLowerCase().replace(/_/g, " ")}.`);
       }
     }
   }
 
-  // Delivery receipts (sent, read) come through here too; only log real messages.
-  if (results.length || echoes) logHook(db, "whatsapp", true, describe(results, echoes));
+  const summary = [...(results.length || echoes ? [describe(results, echoes)] : []), ...notes].join(" ");
+  if (summary) logHook(db, "whatsapp", !notes.some((n) => /wasn't|weren't|disconnected/.test(n)), summary);
   await writeDB(db);
-  if (stored) after(() => logPendingStats());
-  return Response.json({ ok: true, stored });
+  return stored;
+}
+
+/** The coach's reply from the WhatsApp Business app on their phone: saved to that client's timeline. */
+function saveOwnMessage(db: DB, to: string | undefined, m: WaMessage, live: boolean): boolean {
+  if (!to) return false;
+  const contact = findByHandle(db, "whatsapp", to);
+  if (!contact?.isClient) return false;
+  if (db.messages.some((x) => x.externalId === m.id)) return false;
+  if (live) db.messages.filter((x) => x.clientId === contact.id && x.status === "needs_reply").forEach((x) => (x.status = "replied"));
+  db.messages.push({
+    id: uid("wa_"),
+    clientId: contact.id,
+    channel: "whatsapp",
+    direction: "out",
+    text: textOf(m),
+    at: new Date(Number(m.timestamp) * 1000).toISOString(),
+    status: "info",
+    externalId: m.id,
+  });
+  return true;
+}
+
+/** One past message from the Business app, kept only if this person is a client. */
+function saveHistory(db: DB, who: string | undefined, m: WaMessage): boolean {
+  if (!who) return false;
+  const contact = findByHandle(db, "whatsapp", who);
+  if (!contact?.isClient) return false;
+  const fromClient = Boolean(m.from_user_id) || (m.from !== undefined && !m.to && findByHandle(db, "whatsapp", m.from)?.id === contact.id);
+  if (!fromClient) return saveOwnMessage(db, who, m, false);
+  if (db.messages.some((x) => x.externalId === m.id)) return false;
+  db.messages.push({
+    id: uid("wh_"),
+    clientId: contact.id,
+    channel: "whatsapp",
+    direction: "in",
+    text: textOf(m),
+    at: new Date(Number(m.timestamp) * 1000).toISOString(),
+    status: "info",
+    externalId: m.id,
+  });
+  return true;
 }

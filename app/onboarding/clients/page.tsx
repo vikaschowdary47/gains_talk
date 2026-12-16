@@ -18,6 +18,6 @@ export default async function ChooseClientsPage({ searchParams }: { searchParams
     isClient: c.isClient,
     hint: c.hint ?? c.handles.map((h) => h.channel).join(", "),
   }));
-  const pending = db.pending.map((p) => ({ id: p.id, name: p.name, channel: p.handle.channel }));
+  const pending = db.pending.filter((p) => !p.fromContacts).map((p) => ({ id: p.id, name: p.name, channel: p.handle.channel }));
   return <ChooseClientsClient people={people} pending={pending} from={from ?? null} />;
 }

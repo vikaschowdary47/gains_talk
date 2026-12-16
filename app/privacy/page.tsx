@@ -67,6 +67,14 @@ export default function Privacy() {
         approval. We don&apos;t send marketing messages, and we don&apos;t sell,
         rent or share this data with advertisers.
       </p>
+      <p>
+        If a coach connects a number they also use in the WhatsApp Business
+        app, they can choose to share the app&apos;s contacts (names and numbers
+        only) so they can pick which contacts are clients, and up to six months
+        of past chats. GainsTalk keeps past chats only for the people the coach
+        marked as clients and discards the rest as they arrive. Access tokens
+        for connected accounts are stored encrypted.
+      </p>
 
       <h2>How we use it</h2>
       <ul>

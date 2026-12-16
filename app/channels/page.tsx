@@ -6,6 +6,8 @@ import { timeLabel } from "@/lib/util";
 import { aiEnabled } from "@/lib/ai";
 import { instagramApiReady, messengerApiReady, whatsappApiReady } from "@/lib/send";
 import { instagramLoginReady, instagramMissing } from "@/lib/instagram";
+import { graphVersion } from "@/lib/meta";
+import { historyAvailable, whatsappMissing, whatsappSignupReady } from "@/lib/whatsapp";
 import ChannelsClient, { type ChannelRow } from "./ChannelsClient";
 import { Sidebar } from "@/components/ui";
 
@@ -35,6 +37,10 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
   const db = await readDB();
   if (db.access?.role === "coach") return <CoachAccount name={db.access.name} />;
   const ig = db.settings.instagram;
+  const wa = db.settings.whatsapp;
+  const waSignup = !wa && whatsappSignupReady()
+    ? { appId: process.env.META_APP_ID!, configId: process.env.WHATSAPP_CONFIG_ID!, graphVersion: graphVersion(), esVersion: process.env.WHATSAPP_SIGNUP_VERSION || "v5" }
+    : undefined;
   const igNotice =
     sp.ig === "connected" ? `Instagram connected${ig?.username ? ` as @${ig.username}` : ""}.`
     : sp.ig === "error" ? `Instagram didn't connect. ${typeof sp.reason === "string" ? sp.reason : ""}`.trim()
@@ -65,10 +71,19 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
     {
       channel: "whatsapp",
       name: "WhatsApp Business",
-      state: whatsappApiReady(db) ? "on" : process.env.WHATSAPP_VERIFY_TOKEN ? "partial" : "setup",
-      note: whatsappApiReady(db)
-        ? "Connected. Replies send straight from here. Only chats with your chosen clients are read."
-        : "Keep chatting on your phone. Connect through Meta to import your last 6 months of chats. Until then, replies open WhatsApp ready to send.",
+      state: wa || whatsappApiReady(db) ? "on" : "setup",
+      note: wa
+        ? `Connected: ${wa.number ?? "your number"}${wa.name ? ` (${wa.name})` : ""}. ${wa.businessApp ? "Still works in the WhatsApp Business app on your phone; replies from either place show up here." : "Client messages arrive here and replies send from here."}`
+        : whatsappApiReady(db)
+          ? "Connected with the number from your Meta app. Replies send straight from here."
+          : whatsappSignupReady()
+            ? "Connect the number clients message you on. A number on the WhatsApp Business app keeps working on your phone (you scan a QR code). A new number gets a code by text or call."
+            : "Not connected yet. Until then, replies open WhatsApp ready to send.",
+      tech: wa
+        ? "Meta charges for replies after the first 1,000 a month on this number (under a US cent each), billed to the payment method on your WhatsApp account. Add one in WhatsApp Manager if you haven't."
+        : !whatsappApiReady(db) && !whatsappSignupReady() ? `GainsTalk can't see ${whatsappMissing().join(", ")} in Vercel yet. Add ${whatsappMissing().length > 1 ? "them" : "it"} for Production and redeploy.` : undefined,
+      disconnect: wa ? "whatsapp" : undefined,
+      history: historyAvailable(wa) ? { clients: db.contacts.filter((c) => c.isClient && c.handles.some((h) => h.channel === "whatsapp")).length } : undefined,
     },
     {
       channel: "messenger",
@@ -120,6 +135,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
       filesReady={fileStorageReady() || !process.env.VERCEL}
       notice={igNotice}
       owner={isOwnerData(db)}
+      waSignup={waSignup}
     />
     </>
   );

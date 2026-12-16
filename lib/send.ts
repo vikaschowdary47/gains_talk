@@ -3,6 +3,7 @@ import type { Channel, Contact, DB } from "./types";
 import { manualSendUrl } from "./channels";
 import { graphBase, graphVersion } from "./meta";
 import { igApi, igToken, isOwnerData } from "./instagram";
+import { waRoute } from "./whatsapp";
 
 export interface SendResult {
   via: "api" | "manual";
@@ -14,7 +15,7 @@ export interface SendResult {
 }
 
 export function whatsappApiReady(db?: DB): boolean {
-  return isOwnerData(db) && Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
+  return Boolean(waRoute(db));
 }
 export function instagramApiReady(db?: DB): boolean {
   return Boolean(igToken(db));
@@ -46,7 +47,9 @@ export function explainMetaError(app: string, raw: string | { code?: number; mes
   if (subcode === 2534022 || subcode === 2018278 || /outside of allowed window/i.test(message)) {
     return `It's been more than 24 hours since this client last messaged, and ${app} only lets apps reply within 24 hours. Send it from the ${app} app instead: it's copied for you.`;
   }
-  if (code === 131047) return `It's been more than 24 hours since this client last messaged, so ${app} won't deliver a free-form reply.`;
+  if (code === 131047) return `It's been more than 24 hours since this client last messaged, so ${app} won't deliver a free-form reply. Send it from the ${app} app instead: it's copied for you.`;
+  if (code === 133010 || code === 133000) return `This ${app} number isn't switched on for sending yet. Open Channels and tap Check connection.`;
+  if (code === 131042) return `Meta needs a payment method on your ${app} account before it can send this. Add one in WhatsApp Manager.`;
   if (code === 131026) return `${app} couldn't deliver to this number. Check that it's on ${app}.`;
   if (code === 10 || code === 200) return `The app doesn't have permission to send on ${app}.`;
   return `${app} didn't accept the message${message ? `: ${message}` : "."}`;
@@ -111,15 +114,18 @@ export async function sendReply(contact: Contact, channel: Channel, text: string
   const linkHandle = (channel === "instagram" || channel === "messenger" ? handles.find((h) => !isNumericId(h)) : handles[0]) ?? handles[0];
   const manual = (error?: string): SendResult => ({ via: "manual", openUrl: manualSendUrl(channel, linkHandle, text), ...(error ? { error } : {}) });
 
-  if (channel === "whatsapp" && whatsappApiReady(db) && handles[0]) {
+  const wa = channel === "whatsapp" ? waRoute(db) : undefined;
+  // WhatsApp sends to phone numbers. (Some clients may only have a WhatsApp user id; those copy and open instead.)
+  const waTo = handles.find((h) => /^\+?[\d\s().-]{7,}$/.test(h));
+  if (wa && waTo) {
     const err = await post(
-      `${graphBase()}/${graphVersion()}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
-      { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}` },
-      { messaging_product: "whatsapp", recipient_type: "individual", to: handles[0].replace(/\D/g, ""), type: "text", text: { body: text, preview_url: false } }
+      `${graphBase()}/${graphVersion()}/${wa.phoneId}/messages`,
+      { Authorization: `Bearer ${wa.token}` },
+      { messaging_product: "whatsapp", recipient_type: "individual", to: waTo.replace(/\D/g, ""), type: "text", text: { body: text, preview_url: false } }
     );
     if (!err) return { via: "api", ...(lastId ? { externalId: lastId } : {}) };
     console.error("[send] WhatsApp API error:", err);
-    return manual(`${explainMetaError("WhatsApp", err)} The reply is copied so you can send it yourself.`);
+    return manual(withCopyNote(explainMetaError("WhatsApp", err)));
   }
 
   if (channel === "instagram" && instagramApiReady(db) && apiId) {
@@ -131,7 +137,7 @@ export async function sendReply(contact: Contact, channel: Channel, text: string
     // Keep Instagram's message id: its echo of this reply carries the same id.
     if (!err) return { via: "api", ...(lastId ? { externalId: lastId } : {}) };
     console.error("[send] Instagram API error:", err);
-    return manual(`${explainMetaError("Instagram", err)} The reply is copied so you can send it yourself.`);
+    return manual(withCopyNote(explainMetaError("Instagram", err)));
   }
 
   if (channel === "messenger" && messengerApiReady(db) && apiId) {
@@ -142,8 +148,13 @@ export async function sendReply(contact: Contact, channel: Channel, text: string
     );
     if (!err) return { via: "api" };
     console.error("[send] Messenger API error:", err);
-    return manual(`${explainMetaError("Messenger", err)} The reply is copied so you can send it yourself.`);
+    return manual(withCopyNote(explainMetaError("Messenger", err)));
   }
 
   return manual();
+}
+
+/** Errors already say the reply was copied; others get the note once. */
+function withCopyNote(why: string): string {
+  return /copied/i.test(why) ? why : `${why} The reply is copied so you can send it yourself.`;
 }
