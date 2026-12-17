@@ -13,6 +13,7 @@ import RemoveClient from "./RemoveClient";
 import CatchUp from "./CatchUp";
 import CheckinLink from "./CheckinLink";
 import ChatComposer from "./ChatComposer";
+import DeleteMessage from "./DeleteMessage";
 import { replyChannel, windowClosesAt } from "@/lib/outgoing";
 import { igIdsOf } from "@/lib/ig-history";
 import { currentBrief } from "@/lib/brief";
@@ -262,6 +263,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                           )}
                           <span className="small muted" style={{ fontSize: 12 }}>
                             {mine ? "You" : first}, {clock(m.at)}{m.channel !== "instagram" || c.handles.some((h) => h.channel !== "instagram") ? ` on ${CHANNELS[m.channel].label}` : ""}
+                            {editable && <DeleteMessage id={m.id} />}
                           </span>
                           {mine && m.sentVia === "api" && m.sendError && <span className="send-note bad">{m.sendError}</span>}
                           {mine && m.sentVia === "manual" && <span className="send-note bad">{m.sendError ?? `Copied for you to send in ${CHANNELS[m.channel].label}. GainsTalk didn't send this one.`}</span>}

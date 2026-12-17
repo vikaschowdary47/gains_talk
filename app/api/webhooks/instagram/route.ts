@@ -22,7 +22,7 @@ interface IgEvent {
   sender?: { id: string };
   recipient?: { id: string };
   timestamp?: number;
-  message?: { mid?: string; text?: string; is_echo?: boolean; attachments?: { type?: string }[] };
+  message?: { mid?: string; text?: string; is_echo?: boolean; is_deleted?: boolean; attachments?: { type?: string }[] };
 }
 
 /**
@@ -59,6 +59,24 @@ async function handle(entries: IgEntry[]) {
     ...(e.messaging ?? []),
     ...(e.changes ?? []).filter((c) => c.field === "messages" && c.value).map((c) => c.value as IgEvent),
   ]);
+  // A client unsent a message: take it out of GainsTalk too.
+  const unsent = all.filter((ev) => ev.message?.is_deleted && ev.message.mid).map((ev) => ev.message!.mid!);
+  if (unsent.length) {
+    const gone = new Set(unsent);
+    const db = await readDB();
+    const before = db.messages.length;
+    db.messages = db.messages.filter((m) => !(m.externalId && gone.has(m.externalId)));
+    const removed = before - db.messages.length;
+    logHook(db, "instagram", true, removed ? `A client unsent ${removed === 1 ? "a message" : `${removed} messages`}, so ${removed === 1 ? "it was" : "they were"} removed here too.` : "A client unsent a message GainsTalk hadn't saved.");
+    await writeDB(db);
+    const rest = all.filter((ev) => !ev.message?.is_deleted);
+    if (!rest.length) return Response.json({ ok: true, stored: 0, removed });
+    return handleEvents(rest, ownIds);
+  }
+  return handleEvents(all, ownIds);
+}
+
+async function handleEvents(all: IgEvent[], ownIds: Set<string | undefined>) {
   const echoes = all.filter((ev) => ev.message && (ev.message.is_echo || (ev.sender?.id && ownIds.has(ev.sender.id))));
   const events = all.filter((ev) => ev.sender?.id && ev.message && !ev.message.is_echo && !ownIds.has(ev.sender.id));
   if (events.length === 0 && echoes.length === 0) {

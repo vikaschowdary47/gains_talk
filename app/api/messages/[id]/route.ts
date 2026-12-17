@@ -6,6 +6,19 @@ import { enforceStyle } from "@/lib/style";
 
 export const dynamic = "force-dynamic";
 
+/** Delete one message from the GainsTalk inbox (not from Instagram or WhatsApp). */
+export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const { id } = await ctx.params;
+  const db = await readDB();
+  const msg = db.messages.find((m) => m.id === id);
+  if (!msg) return Response.json({ error: "Message not found" }, { status: 404 });
+  if (!canEdit(db, msg.clientId)) return Response.json({ error: "This client is handled by another coach." }, { status: 403 });
+  await updateDB((fresh) => {
+    fresh.messages = fresh.messages.filter((m) => m.id !== id);
+  });
+  return Response.json({ ok: true });
+}
+
 /** Send or skip a client message. Nothing is sent without this explicit call. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
