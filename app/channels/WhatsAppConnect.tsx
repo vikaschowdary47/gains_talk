@@ -35,7 +35,7 @@ export default function WhatsAppConnect({ signup, onDone, onError }: { signup: W
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (typeof event.origin !== "string" || !/^https:\/\/([a-z0-9-]+\.)*facebook\.com$/.test(event.origin)) return;
-      let data: { type?: string; event?: string; data?: { waba_id?: string; phone_number_id?: string; current_step?: string; error_message?: string } };
+      let data: { type?: string; event?: string; data?: { waba_id?: string; messaging_account_ids?: string[]; phone_number_id?: string; is_on_biz_app?: boolean; current_step?: string; error_message?: string; error_code?: string | number } };
       try {
         data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
       } catch {
@@ -45,12 +45,12 @@ export default function WhatsAppConnect({ signup, onDone, onError }: { signup: W
       const ev = String(data.event ?? "");
       if (ev.startsWith("FINISH")) {
         session.current = {
-          wabaId: data.data?.waba_id,
+          wabaId: data.data?.waba_id ?? data.data?.messaging_account_ids?.[0],
           phoneId: data.data?.phone_number_id,
-          businessApp: ev.includes("WHATSAPP_BUSINESS_APP"),
+          businessApp: ev.includes("WHATSAPP_BUSINESS_APP") || data.data?.is_on_biz_app === true,
         };
       } else if (ev === "CANCEL" || ev === "ERROR") {
-        session.current = { cancelled: data.data?.error_message || (data.data?.current_step ? `Stopped at ${data.data.current_step.toLowerCase().replace(/_/g, " ")}.` : "Cancelled.") };
+        session.current = { cancelled: explainSignupError(data.data?.error_code, data.data?.error_message) || (data.data?.current_step ? `Stopped at ${data.data.current_step.toLowerCase().replace(/_/g, " ")}.` : "Cancelled.") };
       }
     };
     window.addEventListener("message", onMessage);
@@ -103,7 +103,10 @@ export default function WhatsAppConnect({ signup, onDone, onError }: { signup: W
         response_type: "code",
         override_default_response_type: true,
         // featureType adds "use the number on my WhatsApp Business app" (it keeps working on the phone).
-        extras: { version: signup.esVersion, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
+        extras:
+          signup.esVersion === "v5"
+            ? { version: "v5" } // v5 offers the WhatsApp Business app path by default
+            : { version: signup.esVersion, setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
       },
     );
   };
@@ -113,4 +116,15 @@ export default function WhatsAppConnect({ signup, onDone, onError }: { signup: W
       {busy ? "Connecting…" : ready ? "Connect WhatsApp" : "Loading…"}
     </button>
   );
+}
+
+/** Meta's Embedded Signup error codes, in words a coach can act on. */
+function explainSignupError(code: string | number | undefined, message: string | undefined): string | undefined {
+  const c = String(code ?? "");
+  if (c === "3441067") return "This number is already set up under a Meta business you don't manage. Sign in with the Facebook account that manages it, or ask whoever set it up to remove it.";
+  if (c === "3441073") return "This number is connected to the Meta Business Suite inbox. Disconnect it there first, then try again.";
+  if (c === "3441047") return "This WhatsApp account uses WhatsApp's paid marketing messages, so Meta won't connect it to another app.";
+  if (c === "3441045" || c === "3441077") return "Meta wants more activity on this WhatsApp Business app number before it can connect. Keep using it and try again in a few days.";
+  if (c === "2655123" || c === "2655082") return "This number is linked to a Facebook Page in a way that blocks connecting. Check the Page's WhatsApp settings.";
+  return message;
 }
