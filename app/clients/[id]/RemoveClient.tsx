@@ -1,13 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { postJSON } from "@/components/ui";
 import { firstName } from "@/lib/util";
 
 /** Remove a client and delete everything GainsTalk keeps about them. */
 export default function RemoveClient({ id, name }: { id: string; name: string }) {
-  const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const first = firstName(name);
@@ -15,10 +13,13 @@ export default function RemoveClient({ id, name }: { id: string; name: string })
   const remove = async () => {
     setBusy(true);
     const res = await postJSON("/api/settings", { deleteClient: id });
-    setBusy(false);
-    if (res.error) return;
-    router.push("/clients");
-    router.refresh();
+    if (res.error) {
+      setBusy(false);
+      window.alert(`Couldn't remove ${first}: ${res.error}`);
+      return;
+    }
+    // A full page load: refreshing this page first (the client is gone) could hang the screen.
+    window.location.assign("/clients");
   };
 
   if (!confirming) {
