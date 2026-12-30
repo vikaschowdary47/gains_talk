@@ -20,7 +20,7 @@ export default async function ReplyPage({ params, searchParams }: { params: Prom
     .sort((a, b) => a.at.localeCompare(b.at))
     .filter((m) => m.at <= msg.at || m.direction === "out")
     .slice(-6)
-    .map((m) => ({ id: m.id, direction: m.direction, text: m.text, time: timeLabel(m.at), audioUrl: m.audioUrl ?? null }));
+    .map((m) => ({ id: m.id, direction: m.direction, text: m.text, time: timeLabel(m.at), audioUrl: m.audioUrl ?? null, photos: m.photos ?? [] }));
 
   const facts: { label: string; value: string; tint: string; ink: string }[] = [];
   const goal = contact.goals[0];

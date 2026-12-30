@@ -8,6 +8,7 @@ import type { IngestResult } from "@/lib/ingest";
 import { igApi, igToken } from "@/lib/instagram";
 import { findByHandle } from "@/lib/privacy";
 import { uid } from "@/lib/util";
+import { PHOTO_TEXT, savePhotos, type PhotoJob } from "@/lib/photos";
 import type { DB } from "@/lib/types";
 import { teamForInstagram } from "@/lib/accounts";
 import { runAsTeam } from "@/lib/team-context";
@@ -22,7 +23,19 @@ interface IgEvent {
   sender?: { id: string };
   recipient?: { id: string };
   timestamp?: number;
-  message?: { mid?: string; text?: string; is_echo?: boolean; is_deleted?: boolean; attachments?: { type?: string }[] };
+  message?: { mid?: string; text?: string; is_echo?: boolean; is_deleted?: boolean; attachments?: { type?: string; payload?: { url?: string } }[] };
+}
+
+const igText = (m: NonNullable<IgEvent["message"]>) =>
+  m.text ?? (m.attachments?.length ? (m.attachments[0].type === "image" ? PHOTO_TEXT : `[${m.attachments[0].type ?? "attachment"}]`) : "");
+
+/** Photos to download, only for messages that were saved (so only from and to chosen clients). */
+function photoJobs(db: DB, events: IgEvent[]): PhotoJob[] {
+  return events.flatMap((ev) => {
+    const url = ev.message?.attachments?.find((a) => a.type === "image")?.payload?.url;
+    const mid = ev.message?.mid;
+    return url?.startsWith("https://") && mid && db.messages.some((m) => m.externalId === mid && !m.photos?.length) ? [{ externalId: mid, url }] : [];
+  });
 }
 
 /**
@@ -47,12 +60,12 @@ export async function POST(req: Request) {
   const entries = payload.entry ?? [];
   // Each coach's Instagram account sends its own DMs; put them in that coach's inbox.
   const coach = await teamForInstagram(entries.find((e) => e.id)?.id);
-  return runAsTeam(coach, () => handle(entries));
+  return runAsTeam(coach, () => handle(entries, coach));
 }
 
 type IgEntry = { id?: string; messaging?: IgEvent[]; changes?: { field?: string; value?: IgEvent }[] };
 
-async function handle(entries: IgEntry[]) {
+async function handle(entries: IgEntry[], team: string) {
   const ownIds = new Set(entries.map((e) => e.id).filter(Boolean));
   // Meta sends DMs as entry.messaging, but some setups (and the dashboard's Test button) use entry.changes.
   const all: IgEvent[] = entries.flatMap((e) => [
@@ -71,12 +84,12 @@ async function handle(entries: IgEntry[]) {
     await writeDB(db);
     const rest = all.filter((ev) => !ev.message?.is_deleted);
     if (!rest.length) return Response.json({ ok: true, stored: 0, removed });
-    return handleEvents(rest, ownIds);
+    return handleEvents(rest, ownIds, team);
   }
-  return handleEvents(all, ownIds);
+  return handleEvents(all, ownIds, team);
 }
 
-async function handleEvents(all: IgEvent[], ownIds: Set<string | undefined>) {
+async function handleEvents(all: IgEvent[], ownIds: Set<string | undefined>, team: string) {
   const echoes = all.filter((ev) => ev.message && (ev.message.is_echo || (ev.sender?.id && ownIds.has(ev.sender.id))));
   const events = all.filter((ev) => ev.sender?.id && ev.message && !ev.message.is_echo && !ownIds.has(ev.sender.id));
   if (events.length === 0 && echoes.length === 0) {
@@ -89,6 +102,8 @@ async function handleEvents(all: IgEvent[], ownIds: Set<string | undefined>) {
   if (events.length === 0) {
     logHook(db, "instagram", true, savedEchoes ? "Your reply from the Instagram app was saved to the client's timeline." : "Your own sent message came back from Meta. Nothing new to save.");
     await writeDB(db);
+    const own = photoJobs(db, echoes);
+    if (own.length) after(() => savePhotos(team, own));
     return Response.json({ ok: true, stored: savedEchoes });
   }
 
@@ -104,7 +119,7 @@ async function handleEvents(all: IgEvent[], ownIds: Set<string | undefined>) {
   for (const ev of events) {
     const id = ev.sender!.id;
     const prof = profiles.get(id) ?? {};
-    const text = ev.message!.text ?? (ev.message!.attachments?.length ? `[${ev.message!.attachments[0].type ?? "attachment"}]` : "");
+    const text = igText(ev.message!);
     // Try the username first (how clients are usually saved), then the numeric id.
     let res = prof.username ? ingest(db, { channel: "instagram", handle: prof.username, name: prof.name, text, at: ev.timestamp, externalId: ev.message!.mid }) : null;
     if (!res || (!res.stored && res.reason === "unknown_sender")) {
@@ -119,6 +134,8 @@ async function handleEvents(all: IgEvent[], ownIds: Set<string | undefined>) {
   }
   logHook(db, "instagram", true, describe(results));
   await writeDB(db);
+  const photos = photoJobs(db, all);
+  if (photos.length) after(() => savePhotos(team, photos));
   if (stored) after(() => logPendingStats());
   return Response.json({ ok: true, stored });
 }
@@ -137,7 +154,7 @@ function saveEchoes(db: DB, echoes: IgEvent[]): number {
     if (!mid || !to || known.has(mid)) continue;
     const client = findByHandle(db, "instagram", to);
     if (!client?.isClient) continue; // never store chats with non-clients
-    const text = ev.message!.text ?? (ev.message!.attachments?.length ? `[${ev.message!.attachments[0].type ?? "attachment"}]` : "");
+    const text = igText(ev.message!);
     if (!text) continue;
     const at = ev.timestamp ? new Date(ev.timestamp).toISOString() : new Date().toISOString();
     // A reply sent from GainsTalk comes back as an echo too; skip it if the same text went out in the last 10 minutes.

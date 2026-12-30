@@ -20,7 +20,7 @@ interface Props {
   mode: "reply" | "nudge";
   channel: Channel;
   client: { id: string; name: string; initials: string; avatar: string };
-  thread: { id: string; direction: "in" | "out"; text: string; time: string; audioUrl: string | null }[];
+  thread: { id: string; direction: "in" | "out"; text: string; time: string; audioUrl: string | null; photos: string[] }[];
   facts: { label: string; value: string; tint: string; ink: string }[];
   defaultAngle: Angle;
 }
@@ -105,9 +105,15 @@ export default function ReplyClient(p: Props) {
             <span className="day" style={{ alignSelf: m.direction === "out" ? "flex-end" : "flex-start" }}>{m.time}</span>
             {m.audioUrl ? (
               <audio controls src={m.audioUrl} style={{ alignSelf: "flex-end", maxWidth: "80%" }} />
-            ) : (
+            ) : m.text === "[Photo]" && m.photos.length ? null : (
               <p className={`bubble ${m.direction}`}>{m.text}</p>
             )}
+            {m.photos.map((ph) => (
+              <a key={ph} href={`/api/files/${ph}`} target="_blank" rel="noreferrer" style={{ alignSelf: m.direction === "out" ? "flex-end" : "flex-start" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/files/${ph}`} alt={m.direction === "out" ? "Photo you sent" : `Photo from ${p.client.name}`} style={{ display: "block", maxWidth: 240, maxHeight: 320, objectFit: "cover", borderRadius: 12 }} />
+              </a>
+            ))}
           </div>
         ))}
       </section>

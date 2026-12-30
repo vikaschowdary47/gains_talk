@@ -255,15 +255,15 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                       {showDay && <p className="small muted center" style={{ margin: "10px 0 4px", fontWeight: 600 }}>{day}</p>}
                       <div style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start" }}>
                         <div style={{ maxWidth: "82%", display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start", gap: 3 }}>
-                          <div style={{ background: mine ? "var(--grad)" : "#EEEFF5", color: "var(--ink)", padding: "9px 13px", borderRadius: 18, borderBottomRightRadius: mine ? 6 : 18, borderBottomLeftRadius: mine ? 18 : 6, fontSize: 15, lineHeight: "21px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                          {!(m.text === "[Photo]" && m.photos?.length) && <div style={{ background: mine ? "var(--grad)" : "#EEEFF5", color: "var(--ink)", padding: "9px 13px", borderRadius: 18, borderBottomRightRadius: mine ? 6 : 18, borderBottomLeftRadius: mine ? 18 : 6, fontSize: 15, lineHeight: "21px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
                             {m.audioUrl ? <audio controls src={m.audioUrl} style={{ width: 220 }} /> : m.text}
-                          </div>
+                          </div>}
                           {m.photos && m.photos.length > 0 && (
                             <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                               {m.photos.map((ph) => (
                                 <a key={ph} href={`/api/files/${ph}`} target="_blank" rel="noreferrer">
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img src={`/api/files/${ph}`} alt={`${first}'s progress photo`} style={{ width: 92, height: 120, objectFit: "cover", borderRadius: 12 }} />
+                                  <img src={`/api/files/${ph}`} alt={mine ? `Photo you sent ${first}` : `Photo from ${first}`} style={m.channel === "checkin" ? { width: 92, height: 120, objectFit: "cover", borderRadius: 12 } : { maxWidth: 240, width: "100%", maxHeight: 320, objectFit: "cover", borderRadius: 12 }} />
                                 </a>
                               ))}
                             </div>

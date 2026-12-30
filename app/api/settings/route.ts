@@ -1,3 +1,4 @@
+import { deleteFiles } from "@/lib/db/files";
 import { isTeamAdmin } from "@/lib/store";
 import { after } from "next/server";
 import { logPendingStats } from "@/lib/stats";
@@ -31,6 +32,8 @@ export async function POST(req: Request) {
 
   // People who just became clients: pull their recent Instagram messages afterwards.
   const becameClients: string[] = [];
+  let removedPhotos: string[] = [];
+  let photoTeam: string | undefined;
 
   const settings = await updateDB((db) => {
     if (body.apps) db.settings.apps = body.apps.filter(isChannel);
@@ -62,6 +65,8 @@ export async function POST(req: Request) {
     if (body.deleteClient) {
       const cid = body.deleteClient;
       db.contacts = db.contacts.filter((c) => c.id !== cid);
+      removedPhotos = db.messages.filter((m) => m.clientId === cid).flatMap((m) => m.photos ?? []);
+      photoTeam = db.teamId;
       db.messages = db.messages.filter((m) => m.clientId !== cid);
       db.promises = db.promises.filter((p) => p.clientId !== cid);
       db.wins = db.wins.filter((w) => w.clientId !== cid);
@@ -139,6 +144,7 @@ export async function POST(req: Request) {
     }
   }
 
+  if (removedPhotos.length && photoTeam) await deleteFiles(photoTeam, removedPhotos);
   if (becameClients.length) after(() => logPendingStats());
   return Response.json({ ok: true, settings, imported });
 }

@@ -10,6 +10,7 @@ import { SIGNATURE_HELP, describe, logHook, loggedChallenge, recordHook } from "
 import { teamForWhatsApp } from "@/lib/accounts";
 import { runAsTeam } from "@/lib/team-context";
 import type { IngestResult } from "@/lib/ingest";
+import { PHOTO_TEXT, savePhotos, type PhotoJob } from "@/lib/photos";
 import type { DB } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
   return loggedChallenge("whatsapp", verifyChallenge(req, process.env.WHATSAPP_VERIFY_TOKEN || process.env.META_VERIFY_TOKEN));
 }
 
-type WaContent = { text?: { body: string }; image?: { caption?: string }; video?: { caption?: string }; document?: { caption?: string; filename?: string }; reaction?: { emoji?: string } };
+type WaContent = { text?: { body: string }; image?: { id?: string; caption?: string }; video?: { caption?: string }; document?: { caption?: string; filename?: string }; reaction?: { emoji?: string } };
 type WaMessage = WaContent & { from?: string; from_user_id?: string; to?: string; id: string; timestamp: string; type: string };
 
 interface WaValue {
@@ -44,7 +45,7 @@ type Entry = { id?: string; changes?: { field?: string; value?: WaValue }[] };
 /** Photos, voice notes and files in past chats, and message types WhatsApp doesn't pass on to apps. */
 const NOT_SHARED = "[Photo, voice note or other message. Open WhatsApp to see it.]";
 const textOf = (m: WaContent & { type: string }) =>
-  m.text?.body ?? m.image?.caption ?? m.video?.caption ?? m.document?.caption ?? (m.reaction?.emoji ? `Reacted ${m.reaction.emoji}` : undefined) ?? (["media_placeholder", "errors", "unsupported", "unknown"].includes(m.type) ? NOT_SHARED : `[${m.type} message]`);
+  m.text?.body ?? m.image?.caption ?? m.video?.caption ?? m.document?.caption ?? (m.type === "image" ? PHOTO_TEXT : undefined) ?? (m.reaction?.emoji ? `Reacted ${m.reaction.emoji}` : undefined) ?? (["media_placeholder", "errors", "unsupported", "unknown"].includes(m.type) ? NOT_SHARED : `[${m.type} message]`);
 
 /**
  * Everything WhatsApp sends for connected numbers: client messages, the coach's
@@ -73,15 +74,29 @@ export async function POST(req: Request) {
     byTeam.set(team, [...(byTeam.get(team) ?? []), entry]);
   }
   let stored = 0;
-  for (const [team, entries] of byTeam) stored += await runAsTeam(team, () => handle(entries));
+  for (const [team, entries] of byTeam) {
+    const done = await runAsTeam(team, () => handle(entries));
+    stored += done.stored;
+    if (done.photos.length) after(() => savePhotos(team, done.photos));
+  }
   if (stored) after(() => logPendingStats());
   return Response.json({ ok: true, stored });
 }
 
 /** Past chats arrive in several batches at once, so each one is applied to fresh data and retried if another saved first. */
-const handle = (entries: Entry[]): Promise<number> => updateDB((db) => apply(db, entries));
+const handle = (entries: Entry[]): Promise<Applied> => updateDB((db) => apply(db, entries));
 
-function apply(db: DB, entries: Entry[]): number {
+interface Applied {
+  stored: number;
+  photos: PhotoJob[];
+}
+
+function apply(db: DB, entries: Entry[]): Applied {
+  const photos: PhotoJob[] = [];
+  /** Photos are fetched only for messages that were saved, so only for chosen clients. */
+  const wantPhoto = (m: WaMessage) => {
+    if (m.image?.id && db.messages.some((x) => x.externalId === m.id && !x.photos?.length)) photos.push({ externalId: m.id, mediaId: m.image.id });
+  };
   let stored = 0;
   let echoes = 0;
   const results: IngestResult[] = [];
@@ -96,15 +111,20 @@ function apply(db: DB, entries: Entry[]): number {
       for (const msg of v.messages ?? []) {
         const handle = msg.from ?? msg.from_user_id;
         if (!handle) continue;
-        // After a past-chats import, WhatsApp re-sends old photos and files as if they were new. They aren't:
-        // the import already saved a placeholder for clients, and nobody else should show up on Today for them.
+        // After a past-chats import, WhatsApp re-sends recent photos and files as if they were new. They aren't:
+        // for clients the photo goes on the old message, and nobody else should show up on Today for them.
         const connectedAt = Date.parse(db.settings.whatsapp?.connectedAt ?? "");
-        if (db.settings.whatsapp?.historySyncAt && Number(msg.timestamp) * 1000 < connectedAt) continue;
+        if (db.settings.whatsapp?.historySyncAt && Number(msg.timestamp) * 1000 < connectedAt) {
+          saveHistory(db, handle, msg);
+          wantPhoto(msg);
+          continue;
+        }
         const res = ingest(db, { channel: "whatsapp", handle, name: names.get(handle), text: textOf(msg), at: Number(msg.timestamp) * 1000, externalId: msg.id });
         results.push(res);
         if (res.stored) {
           stored++; // non-clients are dropped inside ingest, never stored
           if (msg.from && msg.from_user_id) addHandle(res.client, "whatsapp", msg.from_user_id);
+          wantPhoto(msg);
         }
       }
 
@@ -120,6 +140,7 @@ function apply(db: DB, entries: Entry[]): number {
         if (saveOwnMessage(db, echo.to ?? echo.to_user_id, echo, true)) {
           stored++;
           echoes++;
+          wantPhoto(echo);
         }
       }
 
@@ -179,7 +200,7 @@ function apply(db: DB, entries: Entry[]): number {
 
   const summary = [...(results.length || echoes ? [describe(results, echoes)] : []), ...notes].join(" ");
   if (summary) logHook(db, "whatsapp", !notes.some((n) => /wasn't|weren't|disconnected/.test(n)), summary);
-  return stored;
+  return { stored, photos };
 }
 
 /** Imports saved before this was handled: clearer placeholder text, and old photos no longer count as waiting for a reply. */

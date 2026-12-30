@@ -1,4 +1,5 @@
 import { canEdit, readDB, updateDB } from "@/lib/store";
+import { deleteFiles } from "@/lib/db/files";
 import { sendReply } from "@/lib/send";
 import { isSampleContact } from "@/lib/seed";
 import { recordSent } from "@/lib/outgoing";
@@ -16,6 +17,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   await updateDB((fresh) => {
     fresh.messages = fresh.messages.filter((m) => m.id !== id);
   });
+  if (msg.photos?.length && db.teamId) await deleteFiles(db.teamId, msg.photos);
   return Response.json({ ok: true });
 }
 

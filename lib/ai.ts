@@ -96,7 +96,7 @@ Return only JSON with this shape:
 All three replies must give the same advice. Only the tone changes.`;
 
   const lines = ctx.thread.map(
-    (m) => `${m.direction === "in" ? firstName(contact.name) : "Coach"} (${CHANNELS[m.channel].label}, ${m.at.slice(0, 10)}): ${m.text}`
+    (m) => `${m.direction === "in" ? firstName(contact.name) : "Coach"} (${CHANNELS[m.channel].label}, ${m.at.slice(0, 10)}): ${forAI(m)}`
   );
   const user = `Client: ${contact.name}
 Goals: ${contact.goals.map((g) => g.title + (g.target ? ` (${g.target})` : "")).join("; ") || "none recorded"}
@@ -112,7 +112,7 @@ ${lines.join("\n")}
 
 ${mode === "nudge"
     ? `${firstName(contact.name)} hasn't replied ${quietDays >= 2 ? `for ${quietDays} days` : "since your last message"}. Write a short, friendly check-in on ${CHANNELS[msg.channel].label} that makes it easy to reply. Mention their goal if it helps. No guilt trips.`
-    : `Reply to this latest message from ${firstName(contact.name)} on ${CHANNELS[msg.channel].label}:\n"${msg.text}"`}`;
+    : `Reply to this latest message from ${firstName(contact.name)} on ${CHANNELS[msg.channel].label}:\n"${forAI(msg)}"`}`;
 
   try {
     const raw = await ask(system, user);
@@ -289,4 +289,11 @@ function groupQuestions(msgs: Message[]): { text: string; count: number }[] {
     groups.set(key, g);
   }
   return [...groups.values()].filter((g) => g.count >= 2);
+}
+
+/** The drafts work from text only, so they must not comment on a photo as if they saw it. */
+function forAI(m: { text: string; photos?: string[] }): string {
+  const photo = m.text === "[Photo]" || Boolean(m.photos?.length);
+  if (!photo) return m.text;
+  return `${m.text === "[Photo]" ? "" : `${m.text} `}(sent a photo you can't see; don't describe or judge it)`;
 }

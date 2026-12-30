@@ -23,7 +23,7 @@ function storageConfig(): { url: string; key: string } | null {
 }
 
 export function fileStorageReady(): boolean {
-  return storageConfig() !== null;
+  return storageConfig() !== null || Boolean(process.env.ALLOW_LOCAL_FILES);
 }
 
 const SAFE_PART = /^[\w-]+$/;
@@ -97,6 +97,35 @@ export async function readFile(teamId: string, name: string): Promise<Buffer | n
   if (res.status === 400 || res.status === 404) return null;
   if (!res.ok) throw new Error(`Couldn't read the file (${res.status}).`);
   return Buffer.from(await res.arrayBuffer());
+}
+
+/** Delete some of a team's files (their message or client was deleted). Best effort. */
+export async function deleteFiles(teamId: string, names: string[]): Promise<void> {
+  const keys = names.flatMap((n) => {
+    try {
+      return [objectPath(teamId, n)];
+    } catch {
+      return [];
+    }
+  });
+  if (!keys.length) return;
+  const cfg = storageConfig();
+  try {
+    if (!cfg) {
+      for (const k of keys) fs.rmSync(path.join(/*turbopackIgnore: true*/ localDir(), k), { force: true });
+      return;
+    }
+    for (let i = 0; i < keys.length; i += 500) {
+      await fetch(`${cfg.url}/storage/v1/object/${BUCKET}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${cfg.key}`, apikey: cfg.key, "Content-Type": "application/json" },
+        body: JSON.stringify({ prefixes: keys.slice(i, i + 500) }),
+        cache: "no-store",
+      });
+    }
+  } catch (e) {
+    console.error("[files] delete failed", e instanceof Error ? e.message : e);
+  }
 }
 
 /** Delete every file in a team's folder (used when an account is deleted). Best effort. */
