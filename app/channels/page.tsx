@@ -73,7 +73,9 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
       name: "WhatsApp Business",
       state: wa || whatsappApiReady(db) ? "on" : "setup",
       note: wa
-        ? `Connected: ${wa.number ?? "your number"}${wa.name ? ` (${wa.name})` : ""}. ${wa.businessApp ? "Still works in the WhatsApp Business app on your phone; replies from either place show up here." : "Client messages arrive here and replies send from here."}`
+        ? `Connected: ${wa.number ?? "your number"}${wa.name ? ` (${wa.name})` : ""}. ${wa.businessApp ? "Still works in the WhatsApp Business app on your phone; replies from either place show up here." : "Client messages arrive here and replies send from here."}${
+            !wa.historySyncAt ? "" : wa.historyImported ? ` Past chats: ${wa.historyImported.toLocaleString("en-US")} messages brought in.` : " Past chats: asked for, nothing brought in yet. Keep the WhatsApp Business app open on your phone."
+          }`
         : whatsappApiReady(db)
           ? "Connected with the number from your Meta app. Replies send straight from here."
           : whatsappSignupReady()

@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { logPendingStats } from "@/lib/stats";
-import { readDB, writeDB } from "@/lib/store";
+import { updateDB } from "@/lib/store";
 import { admit, findByHandle } from "@/lib/privacy";
 import { addHandle, ingest } from "@/lib/ingest";
 import { explainMetaError } from "@/lib/send";
@@ -13,6 +13,8 @@ import type { IngestResult } from "@/lib/ingest";
 import type { DB } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+/** One batch of past chats can hold thousands of messages. */
+export const maxDuration = 60;
 
 /** Meta calls this once to confirm the webhook URL. */
 export async function GET(req: Request) {
@@ -74,8 +76,10 @@ export async function POST(req: Request) {
   return Response.json({ ok: true, stored });
 }
 
-async function handle(entries: Entry[]): Promise<number> {
-  const db = await readDB();
+/** Past chats arrive in several batches at once, so each one is applied to fresh data and retried if another saved first. */
+const handle = (entries: Entry[]): Promise<number> => updateDB((db) => apply(db, entries));
+
+function apply(db: DB, entries: Entry[]): number {
   let stored = 0;
   let echoes = 0;
   const results: IngestResult[] = [];
@@ -89,6 +93,10 @@ async function handle(entries: Entry[]): Promise<number> {
       for (const msg of v.messages ?? []) {
         const handle = msg.from ?? msg.from_user_id;
         if (!handle) continue;
+        // After a past-chats import, WhatsApp re-sends old photos and files as if they were new. They aren't:
+        // the import already saved a placeholder for clients, and nobody else should show up on Today for them.
+        const connectedAt = Date.parse(db.settings.whatsapp?.connectedAt ?? "");
+        if (db.settings.whatsapp?.historySyncAt && Number(msg.timestamp) * 1000 < connectedAt) continue;
         const res = ingest(db, { channel: "whatsapp", handle, name: names.get(handle), text: textOf(msg), at: Number(msg.timestamp) * 1000, externalId: msg.id });
         results.push(res);
         if (res.stored) {
@@ -118,14 +126,23 @@ async function handle(entries: Entry[]): Promise<number> {
           continue;
         }
         let n = 0;
+        let sent = 0;
+        let clientChats = 0;
         for (const thread of chunk.threads ?? []) {
           const who = thread.context?.wa_id ?? thread.id ?? thread.context?.user_id;
-          for (const m of thread.messages ?? []) if (saveHistory(db, who, m)) n++;
+          if (who && findByHandle(db, "whatsapp", who)?.isClient) clientChats++;
+          for (const m of thread.messages ?? []) {
+            sent++;
+            if (saveHistory(db, who, m)) n++;
+          }
         }
         stored += n;
         if (db.settings.whatsapp) db.settings.whatsapp.historyImported = (db.settings.whatsapp.historyImported ?? 0) + n;
         const progress = chunk.metadata?.progress;
-        notes.push(`Past chats: ${n} client message${n === 1 ? "" : "s"} brought in${progress !== undefined ? ` (${progress}% done)` : ""}.`);
+        const chats = chunk.threads?.length ?? 0;
+        notes.push(
+          `Past chats: WhatsApp sent ${sent} message${sent === 1 ? "" : "s"} from ${chats} chat${chats === 1 ? "" : "s"}, ${clientChats} with your clients. ${n} brought in${progress !== undefined ? ` (${progress}% done)` : ""}.`,
+        );
       }
 
       let contacts = 0;
@@ -159,7 +176,6 @@ async function handle(entries: Entry[]): Promise<number> {
 
   const summary = [...(results.length || echoes ? [describe(results, echoes)] : []), ...notes].join(" ");
   if (summary) logHook(db, "whatsapp", !notes.some((n) => /wasn't|weren't|disconnected/.test(n)), summary);
-  await writeDB(db);
   return stored;
 }
 
