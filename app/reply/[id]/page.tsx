@@ -15,11 +15,12 @@ export default async function ReplyPage({ params, searchParams }: { params: Prom
   // Only the client's own coach (or the admin) can open the reply screen.
   if (!msg || !contact || !canEdit(db, contact.id)) notFound();
 
-  const thread = db.messages
-    .filter((m) => m.clientId === contact.id)
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .filter((m) => m.at <= msg.at || m.direction === "out")
-    .slice(-6)
+  const chat = db.messages.filter((m) => m.clientId === contact.id).sort((a, b) => a.at.localeCompare(b.at));
+  // Their newest unanswered message, if it came in after the one this screen was opened for.
+  const newer = chat.filter((m) => m.direction === "in" && m.status === "needs_reply" && m.id !== msg.id && m.at >= msg.at).at(-1);
+  // Always the latest messages, including anything the client sent since this screen was opened.
+  const thread = chat
+    .slice(-8)
     .map((m) => ({ id: m.id, direction: m.direction, text: m.text, time: timeLabel(m.at), audioUrl: m.audioUrl ?? null, photos: m.photos ?? [] }));
 
   const facts: { label: string; value: string; tint: string; ink: string }[] = [];
@@ -32,7 +33,9 @@ export default async function ReplyPage({ params, searchParams }: { params: Prom
     <>
     <LiveRefresh />
     <ReplyClient
+      key={msg.id}
       messageId={msg.id}
+      newerId={newer?.id}
       mode={mode === "nudge" ? "nudge" : "reply"}
       channel={msg.channel}
       client={{ id: contact.id, name: contact.name, initials: contact.initials, avatar: contact.avatar }}

@@ -17,6 +17,8 @@ const ANGLES: { key: Angle; label: string; hint: string; tint: string; ink: stri
 
 interface Props {
   messageId: string;
+  /** The client wrote again after the message these drafts answer. */
+  newerId?: string;
   mode: "reply" | "nudge";
   channel: Channel;
   client: { id: string; name: string; initials: string; avatar: string };
@@ -116,6 +118,12 @@ export default function ReplyClient(p: Props) {
             ))}
           </div>
         ))}
+        {p.newerId && (
+          <div className="notice peri row" role="status" style={{ justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <span>{first} has written again since these drafts were made.</span>
+            <Link href={`/reply/${p.newerId}`} className="btn btn-pill sm btn-primary">Answer the new message</Link>
+          </div>
+        )}
       </section>
 
       {p.facts.length > 0 && (
