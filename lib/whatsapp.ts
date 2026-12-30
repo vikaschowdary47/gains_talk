@@ -99,7 +99,11 @@ export async function waConnect(input: ConnectInput): Promise<ConnectResult> {
   if (!nums.ok) nums = await call<{ data?: PhoneInfo[] }>(`/${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,code_verification_status`, token);
   if (!nums.ok) throw new Error(`Couldn't read the WhatsApp number: ${why(nums.data, nums.status)}`);
   const list = nums.data.data ?? [];
-  const phone = list.find((n) => n.id === input.phoneId) ?? (input.phoneId ? { id: input.phoneId } : list[0]);
+  // Meta doesn't always say which number was just added (WhatsApp Business app numbers often come without it):
+  // then prefer the Business app number, else the only or first number on the account.
+  const phone =
+    list.find((n) => n.id === input.phoneId) ??
+    (input.phoneId ? { id: input.phoneId } : (input.businessApp ? list.find((n) => n.is_on_biz_app) : undefined) ?? list[0]);
   if (!phone) throw new Error("No phone number was added in Meta's window. Connect again and add the number you message clients from.");
 
   // Send this account's messages to GainsTalk's webhook.
