@@ -41,8 +41,10 @@ interface WaValue {
 }
 type Entry = { id?: string; changes?: { field?: string; value?: WaValue }[] };
 
+/** Photos, voice notes and files in past chats, and message types WhatsApp doesn't pass on to apps. */
+const NOT_SHARED = "[Photo, voice note or other message. Open WhatsApp to see it.]";
 const textOf = (m: WaContent & { type: string }) =>
-  m.text?.body ?? m.image?.caption ?? m.video?.caption ?? m.document?.caption ?? (m.reaction?.emoji ? `Reacted ${m.reaction.emoji}` : undefined) ?? `[${m.type === "media_placeholder" ? "photo or file" : m.type} message]`;
+  m.text?.body ?? m.image?.caption ?? m.video?.caption ?? m.document?.caption ?? (m.reaction?.emoji ? `Reacted ${m.reaction.emoji}` : undefined) ?? (["media_placeholder", "errors", "unsupported", "unknown"].includes(m.type) ? NOT_SHARED : `[${m.type} message]`);
 
 /**
  * Everything WhatsApp sends for connected numbers: client messages, the coach's
@@ -84,6 +86,7 @@ function apply(db: DB, entries: Entry[]): number {
   let echoes = 0;
   const results: IngestResult[] = [];
   const notes: string[] = [];
+  tidyImported(db);
 
   for (const entry of entries) {
     for (const change of entry.changes ?? []) {
@@ -177,6 +180,17 @@ function apply(db: DB, entries: Entry[]): number {
   const summary = [...(results.length || echoes ? [describe(results, echoes)] : []), ...notes].join(" ");
   if (summary) logHook(db, "whatsapp", !notes.some((n) => /wasn't|weren't|disconnected/.test(n)), summary);
   return stored;
+}
+
+/** Imports saved before this was handled: clearer placeholder text, and old photos no longer count as waiting for a reply. */
+function tidyImported(db: DB): void {
+  const connectedAt = Date.parse(db.settings.whatsapp?.connectedAt ?? "");
+  for (const m of db.messages) {
+    if (m.channel !== "whatsapp") continue;
+    if (m.text === "[errors message]" || m.text === "[photo or file message]") m.text = NOT_SHARED;
+    const placeholder = m.text === NOT_SHARED || /^\[\w+ message\]$/.test(m.text);
+    if (placeholder && m.status === "needs_reply" && Date.parse(m.at) < connectedAt) m.status = "info";
+  }
 }
 
 /** The coach's reply from the WhatsApp Business app on their phone: saved to that client's timeline. */

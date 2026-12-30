@@ -82,7 +82,9 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const openPromises = promises.filter((p) => !p.done);
   const channels = [...new Set([...c.handles.map((h) => h.channel), ...msgs.map((m) => m.channel)])].filter((ch) => ch !== "checkin");
   const stats = statSummary(c.stats);
-  const thread = msgs.slice(0, 30).reverse(); // oldest first, like a chat
+  // The latest 30, plus 100 more each time the coach taps "Show older messages".
+  const shown = Math.max(30, Math.min(Number(sp.show) || 30, 20000));
+  const thread = msgs.slice(0, shown).reverse(); // oldest first, like a chat
   const tz = db.settings.timeZone || "America/Chicago";
   const dayKey = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: tz });
   const dayLabel = (iso: string) => {
@@ -238,7 +240,12 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               </p>
             ) : (
               <div className="card" style={{ gap: 6, borderRadius: 20, padding: "14px 12px" }}>
-                {msgs.length > thread.length && <p className="small muted center" style={{ margin: "0 0 4px" }}>Showing the last {thread.length} of {msgs.length} messages</p>}
+                {msgs.length > thread.length && (
+                  <div className="center" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, margin: "0 0 4px" }}>
+                    <Link href={`/clients/${c.id}?tab=chat&show=${shown + 100}`} scroll={false} className="btn btn-pill sm">Show older messages</Link>
+                    <p className="small muted" style={{ margin: 0 }}>Showing the last {thread.length} of {msgs.length} messages</p>
+                  </div>
+                )}
                 {thread.map((m, i) => {
                   const day = dayLabel(m.at);
                   const showDay = i === 0 || dayLabel(thread[i - 1].at) !== day;
